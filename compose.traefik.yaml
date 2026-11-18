@@ -1,0 +1,50 @@
+# Use AFTER compose.yaml and compose.app.yaml on a server where Traefik already owns 80/443
+# and terminates TLS. Instead of compose.production.yaml. Requires APP_HOST in compose.env.
+services:
+  postgres:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  storage:
+    ports: !reset []
+  api:
+    ports: !reset []
+    environment:
+      ENVIRONMENT: production
+  worker:
+    environment:
+      ENVIRONMENT: production
+  migrate:
+    environment:
+      ENVIRONMENT: production
+  catalog-init:
+    environment:
+      ENVIRONMENT: production
+  storage-init:
+    environment:
+      ENVIRONMENT: production
+  prometheus:
+    ports: !reset []
+  grafana:
+    ports: !override ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
+  frontend:
+    ports: !reset []
+    environment:
+      APP_HOST: ${APP_HOST:?Set the public hostname}
+      # Subnet of the traefik-public network (docker network inspect traefik-public).
+      TRAEFIK_SUBNET: ${TRAEFIK_SUBNET:?Set TRAEFIK_SUBNET}
+    volumes:
+      - ./infra/nginx/traefik.conf.template:/etc/nginx/templates/default.conf.template:ro
+    networks: [default, proxy]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik-public
+      - traefik.http.routers.${UNISON_PROJECT:-unison}.rule=Host(`${APP_HOST}`)
+      - traefik.http.routers.${UNISON_PROJECT:-unison}.entrypoints=websecure
+      - traefik.http.routers.${UNISON_PROJECT:-unison}.service=${UNISON_PROJECT:-unison}
+      - traefik.http.services.${UNISON_PROJECT:-unison}.loadbalancer.server.port=8080
+
+networks:
+  proxy:
+    external: true
+    name: traefik-public

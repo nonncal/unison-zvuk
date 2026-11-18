@@ -1,3 +1,5 @@
+# Scheme sent to the API; behind a trusted reverse proxy it comes from X-Forwarded-Proto.
+map $scheme $forwarded_proto { default $scheme; }
 server {
     listen 8080;
     server_name _;

@@ -181,3 +181,20 @@ env с другими портами и локальным `APP_ORIGIN`/`S3_PUBL
 [proxy и сохранение URI](https://nginx.org/en/docs/http/ngx_http_proxy_module.html),
 [Prometheus configuration](https://prometheus.io/docs/prometheus/latest/configuration/configuration/),
 [Grafana provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/).
+
+## Сервер с Traefik вместо собственного Nginx
+
+Если 80/443 уже занимает Traefik (сеть `traefik-public` должна существовать заранее,
+он сам получает сертификат), используйте `compose.traefik.yaml` вместо
+`compose.production.yaml`: порты не публикуются, TLS и сертификаты не нужны.
+Создайте конфигурацию с `--origin https://<домен>` и добавьте в `compose.env`
+подсеть сети Traefik (только её адресам Nginx доверяет `X-Forwarded-For/Proto`):
+
+```bash
+echo "TRAEFIK_SUBNET='$(docker network inspect traefik-public -f '{{(index .IPAM.Config 0).Subnet}}')'" \
+  >> /srv/unison-runtime/compose.env
+UNISON_PROJECT=myname-unison UNISON_OVERLAY=compose.traefik.yaml ./infra/deploy.sh
+```
+
+Имя `UNISON_PROJECT` определяет имена контейнеров и Traefik router. Доверие к подсети
+распространяется на все контейнеры в `traefik-public`; не подключайте к ней недоверенные сервисы.

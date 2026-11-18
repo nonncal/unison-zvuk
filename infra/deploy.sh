@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # Roll the checked-out version out on a server: ./infra/deploy.sh [git-ref]
 # Reads the runtime directory from UNISON_RUNTIME (default /srv/unison-runtime) and the
-# compose project from UNISON_PROJECT (default unison). Never runs `down -v`.
+# compose project from UNISON_PROJECT (default unison).
+# Set UNISON_OVERLAY=compose.traefik.yaml on a server where Traefik owns 80/443. Never runs `down -v`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 RUNTIME="${UNISON_RUNTIME:-/srv/unison-runtime}"
 PROJECT="${UNISON_PROJECT:-unison}"
+export UNISON_PROJECT="$PROJECT"
+OVERLAY="${UNISON_OVERLAY:-compose.production.yaml}"
 COMPOSE=(docker compose --env-file "$RUNTIME/compose.env" -p "$PROJECT"
-  -f compose.yaml -f compose.app.yaml -f compose.production.yaml)
+  -f compose.yaml -f compose.app.yaml -f "$OVERLAY")
 
 if [ -n "${1:-}" ]; then
   git fetch --all --tags --quiet
