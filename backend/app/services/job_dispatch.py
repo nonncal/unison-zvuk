@@ -34,6 +34,16 @@ class JobDispatcher:
             self.task = None
         self.publisher.close()
 
+    def publish_import(self, payload: dict[str, Any]) -> None:
+        self.publisher.send_task(
+            "unison.import.fetch",
+            args=[payload["uploadId"], payload["query"], payload.get("source", "youtube")],
+            task_id="import-" + payload["uploadId"],
+            # Downloads wait on the network; a separate queue keeps transcoding moving.
+            queue="import",
+            retry=False,
+        )
+
     def publish(self, payload: dict[str, Any]) -> None:
         self.publisher.send_task(
             "unison.audio.process",
@@ -47,23 +57,27 @@ class JobDispatcher:
         async with self.resources.sessions() as db:
             rows = (
                 await db.execute(
-                    select(dbm.Outbox.id, dbm.Outbox.payload)
-                    .where(dbm.Outbox.event_type == "upload.process", dbm.Outbox.sent_at.is_(None))
+                    select(dbm.Outbox.id, dbm.Outbox.event_type, dbm.Outbox.payload)
+                    .where(
+                        dbm.Outbox.event_type.in_(("upload.process", "import.fetch")),
+                        dbm.Outbox.sent_at.is_(None),
+                    )
                     .order_by(dbm.Outbox.sequence)
                     .limit(20)
                 )
             ).all()
-        for event_id, raw_payload in rows:
+        for event_id, event_type, raw_payload in rows:
             payload = cast(dict[str, Any], raw_payload)
+            fetch = event_type == "import.fetch"
             async with self.resources.sessions() as db:
                 upload = await db.get(dbm.Upload, UUID(payload["uploadId"]))
-                relevant = (
-                    upload is not None
-                    and upload.status == "processing"
-                    and (str(upload.job_id) == payload["jobId"])
+                relevant = upload is not None and (
+                    upload.status == "reserved"
+                    if fetch
+                    else upload.status == "processing" and str(upload.job_id) == payload["jobId"]
                 )
             if relevant:
-                await asyncio.to_thread(self.publish, payload)
+                await asyncio.to_thread(self.publish_import if fetch else self.publish, payload)
             async with self.resources.sessions.begin() as db:
                 record = await db.get(dbm.Outbox, event_id)
                 if record is not None:

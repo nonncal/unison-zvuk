@@ -37,6 +37,14 @@ MODEL_TYPES: tuple[type[wire.WireModel], ...] = (
     wire.AdmissionDecision,
     wire.MyRooms,
     wire.MemberAction,
+    wire.ImportTrack,
+    wire.ImportTrackResult,
+    wire.SongSearchResult,
+    wire.Battle,
+    wire.StartBattle,
+    wire.BattleTurnScore,
+    wire.BattleVote,
+    wire.BattleStage,
 )
 HTTP_MODELS = {model.__name__: model for model in MODEL_TYPES}
 

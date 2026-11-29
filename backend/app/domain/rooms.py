@@ -2,6 +2,7 @@ import hmac
 import secrets
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
@@ -14,6 +15,11 @@ from app.domain.errors import DomainError
 from app.domain.playlist import next_track
 from app.services.clock import Clock
 from app.services.security import Security, payload_hash
+
+
+def public_battle(room: dbm.Room) -> dict[str, Any] | None:
+    battle = (room.playlist or {}).get("battle")
+    return {k: v for k, v in battle.items() if k != "votes"} if battle else None
 
 
 def milliseconds(value: datetime) -> int:
@@ -131,6 +137,7 @@ class Rooms:
                 },
                 "presence_seq": room.presence_seq,
                 "playback_revision": state.playback_revision,
+                "battle": public_battle(room),
             }
         )
 

@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     bootstrap_per_minute: int = Field(default=60, ge=1)
     readiness_wait_seconds: float = Field(default=8, ge=0.1, le=8)
     upload_per_minute: int = Field(default=5, ge=1)
+    song_search_per_minute: int = Field(default=20, ge=1)
+    song_import_enabled: bool = True
     room_max_files: int = Field(default=10, ge=1)
     room_max_source_bytes: int = Field(default=200 * 1024 * 1024, ge=1)
     room_max_pending_uploads: int = Field(default=2, ge=1)

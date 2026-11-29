@@ -61,6 +61,7 @@ async def limit_request(request: Request, operation: str, session: Session | Non
         "preview": security.settings.join_per_minute,
         "bootstrap": security.settings.bootstrap_per_minute,
         "upload": security.settings.upload_per_minute,
+        "song-search": security.settings.song_search_per_minute,
     }[operation]
     ip = request.client.host if request.client else "unknown"
     await limiter.check(operation + ":ip", ip, limit)

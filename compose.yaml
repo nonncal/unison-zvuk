@@ -89,6 +89,24 @@ services:
     mem_limit: 512m
     cpus: 1
 
+  # Song imports by link or search: network-bound downloads, kept off the audio queue.
+  # Keep it on the `api` image without ffmpeg: yt-dlp would hand some streams to ffmpeg,
+  # which resolves hosts outside the Python SSRF guard in app/services/song_import.py.
+  importer:
+    init: true
+    build: {context: ./backend, target: api}
+    environment: *backend-env
+    command: ["uv", "run", "--no-sync", "celery", "-A", "app.workers.celery_app:celery_app", "worker", "-Q", "import", "--concurrency=2", "--hostname=importer@%h", "--loglevel=INFO"]
+    volumes: ["logs-data:/logs"]
+    tmpfs: ["/tmp:size=128m,mode=1777"]
+    logging: {driver: none}
+    depends_on:
+      redis: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+      storage: {condition: service_healthy}
+    mem_limit: 512m
+    cpus: 1
+
   migrate:
     build: {context: ./backend, target: api}
     environment: *backend-env

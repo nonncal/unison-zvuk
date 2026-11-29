@@ -284,6 +284,9 @@ def normalize(directory: Path, request: MediaRequest) -> MediaReady:
         "audio/x-wav": {"wav"},
         "audio/mp4": {"mov", "mp4", "m4a"},
         "audio/x-m4a": {"mov", "mp4", "m4a"},
+        # Only produced by link imports; uploads stay limited to MP3, WAV and M4A.
+        "audio/webm": {"matroska", "webm"},
+        "audio/ogg": {"ogg"},
     }
     if not formats.intersection(accepted[request.content_type]):
         raise ProcessingFailure("UNSUPPORTED_MEDIA")

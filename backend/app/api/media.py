@@ -1,3 +1,4 @@
+import asyncio
 from typing import Annotated
 from uuid import UUID
 
@@ -9,6 +10,7 @@ from app.domain.errors import DomainError
 from app.domain.media import Media
 from app.domain.playlist import editor
 from app.domain.rooms import milliseconds
+from app.services import song_import
 from app.services.storage import Storage
 
 router = APIRouter(prefix="/api/v1")
@@ -71,6 +73,57 @@ async def reserve(
     editor(room, actor)
     service.rooms.active(room)
     return await service.reserve(db, room, actor, idempotency_key, payload)
+
+
+@router.get("/rooms/{room_id}/song-search", response_model=wire.SongSearchResult)
+async def song_search(
+    request: Request,
+    db: Database,
+    room_id: UUID,
+    query: Annotated[str, Query(min_length=2, max_length=100)],
+    source: wire.SongSource = "youtube",
+) -> wire.SongSearchResult:
+    """Find songs on YouTube or SoundCloud to import into the room."""
+    session = await actor_session(request, db)
+    await limit_request(request, "song-search", session)
+    service = media(request)
+    room = await service.rooms.room(db, room_id)
+    await service.rooms.member(db, room, session.id)
+    service.rooms.active(room)
+    if not service.settings.song_import_enabled:
+        raise DomainError("IMPORT_DISABLED", "Импорт по ссылке отключён", 503)
+    try:
+        found = await asyncio.wait_for(
+            asyncio.to_thread(song_import.search, search_text(query), source, 6), timeout=20
+        )
+    except (song_import.ImportFailed, TimeoutError) as error:
+        raise DomainError("IMPORT_UNAVAILABLE", "Поиск песен сейчас недоступен", 503) from error
+    return wire.SongSearchResult(
+        items=[wire.SongCandidate.model_validate(vars(item)) for item in found]
+    )
+
+
+@router.post("/rooms/{room_id}/imports", status_code=202, response_model=wire.ImportTrackResult)
+async def import_track(
+    request: Request, db: Database, room_id: UUID, payload: wire.ImportTrack
+) -> wire.ImportTrackResult:
+    """Add a song by link (YouTube, SoundCloud, Bandcamp, direct file…) or search query."""
+    session = await actor_session(request, db, mutation=True)
+    await limit_request(request, "upload", session)
+    if song_import.is_url(payload.query):
+        # Resolve before taking the room lock: a slow DNS name must not stall the room.
+        try:
+            await asyncio.wait_for(
+                asyncio.to_thread(song_import.public_url, payload.query), timeout=5
+            )
+        except (song_import.ImportFailed, TimeoutError) as error:
+            raise DomainError("IMPORT_INVALID_URL", "Ссылка недоступна для импорта", 422) from error
+    service = media(request)
+    room = await service.rooms.room(db, room_id)
+    actor = await service.rooms.member(db, room, session.id)
+    editor(room, actor)
+    service.rooms.active(room)
+    return await service.start_import(db, room, actor, payload)
 
 
 @router.post(

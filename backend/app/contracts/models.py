@@ -145,6 +145,57 @@ class Playlist(WireModel):
     shuffle: StrictBool = False
 
 
+BattleScore = Annotated[StrictInt, Field(ge=0, le=100)]
+
+
+class BattleSinger(WireModel):
+    participant_id: UUID
+    display_name: StrictStr
+    singing_score: BattleScore = 0
+    turns_scored: Annotated[StrictInt, Field(ge=0, le=40)] = 0
+    votes: Annotated[StrictInt, Field(ge=0)] = 0
+    total: Annotated[StrictInt, Field(ge=0)] = 0
+
+
+class BattleTurn(WireModel):
+    singer_id: UUID
+    start_ms: Position
+    end_ms: Position
+    score: BattleScore | None = None
+
+
+class Battle(WireModel):
+    """Karaoke battle: singers take turns on verses, the browser scores, the room votes."""
+
+    id: UUID
+    status: Literal["singing", "voting", "finished"]
+    track_id: UUID
+    singers: Annotated[list[BattleSinger], Field(min_length=2, max_length=4)]
+    turns: Annotated[list[BattleTurn], Field(min_length=1, max_length=40)]
+    voter_ids: list[UUID] = Field(default_factory=list)
+    winner_id: UUID | None = None
+    started_at: Milliseconds
+
+
+class StartBattle(InputModel):
+    track_id: UUID
+    # Two to four singers; checked in the domain to keep the generated type a plain array.
+    singer_ids: list[UUID]
+
+
+class BattleTurnScore(InputModel):
+    turn_index: Annotated[StrictInt, Field(ge=0, lt=40)]
+    score: BattleScore
+
+
+class BattleVote(InputModel):
+    singer_id: UUID
+
+
+class BattleStage(InputModel):
+    stage: Literal["voting", "finished"]
+
+
 class Snapshot(WireModel):
     room: Room
     participants: list[Participant]
@@ -152,6 +203,7 @@ class Snapshot(WireModel):
     presence_seq: Revision
     playback_revision: Revision
     playlist: Playlist = Field(default_factory=Playlist)
+    battle: Battle | None = None
 
 
 class CreateRoomResult(WireModel):
@@ -237,7 +289,7 @@ class LyricLine(WireModel):
 
 class Lyrics(WireModel):
     kind: Literal["synced", "plain"]
-    source: Literal["lrc", "text", "embedded"]
+    source: Literal["lrc", "text", "embedded", "lrclib"]
     lines: Annotated[list[LyricLine], Field(max_length=600)] | None = None
     text: Annotated[StrictStr, Field(max_length=20_000)] | None = None
 
@@ -263,6 +315,38 @@ class ReserveUploadResult(WireModel):
 class CompleteUploadResult(WireModel):
     track_id: UUID
     status: Literal["processing"] = "processing"
+
+
+SongSource = Literal["youtube", "soundcloud"]
+
+
+class ImportTrack(InputModel):
+    """A link to a song page or a free-text search query ("artist - title")."""
+
+    query: Annotated[StrictStr, Field(min_length=2, max_length=500)]
+    source: SongSource = "youtube"
+
+    @field_validator("query", mode="before")
+    @classmethod
+    def normalize_text(cls, value: object) -> object:
+        return plain_text(value) if isinstance(value, str) else value
+
+
+class ImportTrackResult(WireModel):
+    track_id: UUID
+    status: Literal["uploading"] = "uploading"
+
+
+class SongCandidate(WireModel):
+    title: StrictStr
+    artist: StrictStr
+    duration_ms: StrictInt | None = None
+    url: StrictStr
+    thumbnail_url: StrictStr | None = None
+
+
+class SongSearchResult(WireModel):
+    items: list[SongCandidate]
 
 
 class PlaybackURL(WireModel):

@@ -17,6 +17,7 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
+from app.api.battle import router as battle_router
 from app.api.body_limit import RequestBodyLimit
 from app.api.covers import router as covers_router
 from app.api.lyrics import router as lyrics_router
@@ -108,6 +109,7 @@ def create_app(
     app.include_router(covers_router)
     app.include_router(lyrics_router)
     app.include_router(social_router)
+    app.include_router(battle_router)
     app.include_router(ws_router)
     app.add_middleware(RequestBodyLimit)
 

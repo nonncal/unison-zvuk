@@ -12,6 +12,9 @@ from app.domain.rooms import Rooms, milliseconds
 from app.services.security import payload_hash
 from app.services.storage import Storage
 
+# Imports reserve quota before the real size is known; the worker stores the actual size.
+IMPORT_SIZE_ESTIMATE = 8 * 1024 * 1024
+
 
 class Media:
     def __init__(self, rooms: Rooms, storage: Storage) -> None:
@@ -71,6 +74,70 @@ class Media:
             )
         )
 
+    async def check_quota(self, db: AsyncSession, room: dbm.Room, size: int) -> None:
+        uploads = (await db.scalars(select(dbm.Upload).where(dbm.Upload.room_id == room.id))).all()
+        pending = sum(u.status in {"reserved", "processing"} for u in uploads)
+        ready = sum(u.status == "ready" for u in uploads)
+        total = sum(u.actual_size or u.expected_size for u in uploads if u.purged_at is None)
+        if pending >= self.settings.room_max_pending_uploads:
+            raise DomainError("PENDING_UPLOAD_LIMIT", "Одновременно можно обрабатывать два файла")
+        if ready + pending >= self.settings.room_max_files:
+            raise DomainError("FILE_COUNT_LIMIT", "Достигнут лимит файлов комнаты")
+        if total + size > self.settings.room_max_source_bytes:
+            raise DomainError("SOURCE_QUOTA_EXCEEDED", "Достигнут лимит объёма файлов комнаты")
+
+    async def start_import(
+        self,
+        db: AsyncSession,
+        room: dbm.Room,
+        actor: dbm.Participant,
+        payload: wire.ImportTrack,
+    ) -> wire.ImportTrackResult:
+        """Reserve a track whose source the worker fetches by link or search query."""
+        if not self.settings.song_import_enabled:
+            raise DomainError("IMPORT_DISABLED", "Импорт по ссылке отключён", 503)
+        await self.check_quota(db, room, IMPORT_SIZE_ESTIMATE)
+        upload_id, track_id = uuid4(), uuid4()
+        link = payload.query.lower().startswith(("http://", "https://"))
+        track = dbm.Track(
+            id=track_id,
+            room_id=room.id,
+            scope="room",
+            title=("Песня по ссылке" if link else payload.query)[:200],
+            artist="",
+            status="uploading",
+            source_uri=payload.query[:512] if link else None,
+        )
+        db.add(track)
+        await db.flush()
+        db.add(
+            dbm.Upload(
+                id=upload_id,
+                room_id=room.id,
+                owner_participant_id=actor.id,
+                track_id=track_id,
+                object_key=f"rooms/{room.id}/sources/{upload_id}",
+                content_type="audio/mp4",
+                expected_size=IMPORT_SIZE_ESTIMATE,
+                expires_at=datetime.now(UTC) + timedelta(minutes=10),
+            )
+        )
+        db.add(
+            dbm.Outbox(
+                room_id=room.id,
+                revision=0,
+                event_type="import.fetch",
+                payload={
+                    "uploadId": str(upload_id),
+                    "query": payload.query,
+                    "source": payload.source,
+                },
+            )
+        )
+        await db.flush()
+        await self.emit_track(db, track)
+        return wire.ImportTrackResult(track_id=track_id)
+
     async def reserve(
         self,
         db: AsyncSession,
@@ -96,16 +163,7 @@ class Media:
             await db.flush()
         if payload.size_bytes > self.settings.upload_max_bytes:
             raise DomainError("FILE_TOO_LARGE", "Файл превышает допустимый размер", 413)
-        uploads = (await db.scalars(select(dbm.Upload).where(dbm.Upload.room_id == room.id))).all()
-        pending = sum(u.status in {"reserved", "processing"} for u in uploads)
-        ready = sum(u.status == "ready" for u in uploads)
-        total = sum(u.actual_size or u.expected_size for u in uploads if u.purged_at is None)
-        if pending >= self.settings.room_max_pending_uploads:
-            raise DomainError("PENDING_UPLOAD_LIMIT", "Одновременно можно обрабатывать два файла")
-        if ready + pending >= self.settings.room_max_files:
-            raise DomainError("FILE_COUNT_LIMIT", "Достигнут лимит файлов комнаты")
-        if total + payload.size_bytes > self.settings.room_max_source_bytes:
-            raise DomainError("SOURCE_QUOTA_EXCEEDED", "Достигнут лимит объёма файлов комнаты")
+        await self.check_quota(db, room, payload.size_bytes)
         upload_id, track_id = uuid4(), uuid4()
         track = dbm.Track(
             id=track_id,

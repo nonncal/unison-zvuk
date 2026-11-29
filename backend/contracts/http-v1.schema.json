@@ -64,6 +64,175 @@
       "title": "CreateRoom",
       "type": "object"
     },
+    "Battle": {
+      "additionalProperties": false,
+      "description": "Karaoke battle: singers take turns on verses, the browser scores, the room votes.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "singing",
+            "voting",
+            "finished"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "trackId": {
+          "format": "uuid",
+          "title": "Trackid",
+          "type": "string"
+        },
+        "singers": {
+          "items": {
+            "$ref": "#/$defs/BattleSinger"
+          },
+          "maxItems": 4,
+          "minItems": 2,
+          "title": "Singers",
+          "type": "array"
+        },
+        "turns": {
+          "items": {
+            "$ref": "#/$defs/BattleTurn"
+          },
+          "maxItems": 40,
+          "minItems": 1,
+          "title": "Turns",
+          "type": "array"
+        },
+        "voterIds": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Voterids",
+          "type": "array"
+        },
+        "winnerId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Winnerid"
+        },
+        "startedAt": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Startedat",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "trackId",
+        "singers",
+        "turns",
+        "startedAt"
+      ],
+      "title": "Battle",
+      "type": "object"
+    },
+    "BattleSinger": {
+      "additionalProperties": false,
+      "properties": {
+        "participantId": {
+          "format": "uuid",
+          "title": "Participantid",
+          "type": "string"
+        },
+        "displayName": {
+          "title": "Displayname",
+          "type": "string"
+        },
+        "singingScore": {
+          "default": 0,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Singingscore",
+          "type": "integer"
+        },
+        "turnsScored": {
+          "default": 0,
+          "maximum": 40,
+          "minimum": 0,
+          "title": "Turnsscored",
+          "type": "integer"
+        },
+        "votes": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Votes",
+          "type": "integer"
+        },
+        "total": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "participantId",
+        "displayName"
+      ],
+      "title": "BattleSinger",
+      "type": "object"
+    },
+    "BattleTurn": {
+      "additionalProperties": false,
+      "properties": {
+        "singerId": {
+          "format": "uuid",
+          "title": "Singerid",
+          "type": "string"
+        },
+        "startMs": {
+          "maximum": 900000,
+          "minimum": 0,
+          "title": "Startms",
+          "type": "integer"
+        },
+        "endMs": {
+          "maximum": 900000,
+          "minimum": 0,
+          "title": "Endms",
+          "type": "integer"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Score"
+        }
+      },
+      "required": [
+        "singerId",
+        "startMs",
+        "endMs"
+      ],
+      "title": "BattleTurn",
+      "type": "object"
+    },
     "Participant": {
       "additionalProperties": false,
       "properties": {
@@ -475,6 +644,17 @@
         },
         "playlist": {
           "$ref": "#/$defs/Playlist"
+        },
+        "battle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Battle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -1002,7 +1182,8 @@
           "enum": [
             "lrc",
             "text",
-            "embedded"
+            "embedded",
+            "lrclib"
           ],
           "title": "Source",
           "type": "string"
@@ -1503,6 +1684,198 @@
       ],
       "title": "MemberAction",
       "type": "object"
+    },
+    "ImportTrack": {
+      "additionalProperties": false,
+      "description": "A link to a song page or a free-text search query (\"artist - title\").",
+      "properties": {
+        "query": {
+          "maxLength": 500,
+          "minLength": 2,
+          "title": "Query",
+          "type": "string"
+        },
+        "source": {
+          "default": "youtube",
+          "enum": [
+            "youtube",
+            "soundcloud"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "ImportTrack",
+      "type": "object"
+    },
+    "ImportTrackResult": {
+      "additionalProperties": false,
+      "properties": {
+        "trackId": {
+          "format": "uuid",
+          "title": "Trackid",
+          "type": "string"
+        },
+        "status": {
+          "const": "uploading",
+          "default": "uploading",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trackId"
+      ],
+      "title": "ImportTrackResult",
+      "type": "object"
+    },
+    "SongCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "artist": {
+          "title": "Artist",
+          "type": "string"
+        },
+        "durationMs": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Durationms"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "thumbnailUrl": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Thumbnailurl"
+        }
+      },
+      "required": [
+        "title",
+        "artist",
+        "url"
+      ],
+      "title": "SongCandidate",
+      "type": "object"
+    },
+    "SongSearchResult": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/SongCandidate"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "SongSearchResult",
+      "type": "object"
+    },
+    "StartBattle": {
+      "additionalProperties": false,
+      "properties": {
+        "trackId": {
+          "format": "uuid",
+          "title": "Trackid",
+          "type": "string"
+        },
+        "singerIds": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Singerids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "trackId",
+        "singerIds"
+      ],
+      "title": "StartBattle",
+      "type": "object"
+    },
+    "BattleTurnScore": {
+      "additionalProperties": false,
+      "properties": {
+        "turnIndex": {
+          "exclusiveMaximum": 40,
+          "minimum": 0,
+          "title": "Turnindex",
+          "type": "integer"
+        },
+        "score": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Score",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "turnIndex",
+        "score"
+      ],
+      "title": "BattleTurnScore",
+      "type": "object"
+    },
+    "BattleVote": {
+      "additionalProperties": false,
+      "properties": {
+        "singerId": {
+          "format": "uuid",
+          "title": "Singerid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "singerId"
+      ],
+      "title": "BattleVote",
+      "type": "object"
+    },
+    "BattleStage": {
+      "additionalProperties": false,
+      "properties": {
+        "stage": {
+          "enum": [
+            "voting",
+            "finished"
+          ],
+          "title": "Stage",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stage"
+      ],
+      "title": "BattleStage",
+      "type": "object"
     }
   },
   "anyOf": [
@@ -1589,6 +1962,30 @@
     },
     {
       "$ref": "#/$defs/MemberAction"
+    },
+    {
+      "$ref": "#/$defs/ImportTrack"
+    },
+    {
+      "$ref": "#/$defs/ImportTrackResult"
+    },
+    {
+      "$ref": "#/$defs/SongSearchResult"
+    },
+    {
+      "$ref": "#/$defs/Battle"
+    },
+    {
+      "$ref": "#/$defs/StartBattle"
+    },
+    {
+      "$ref": "#/$defs/BattleTurnScore"
+    },
+    {
+      "$ref": "#/$defs/BattleVote"
+    },
+    {
+      "$ref": "#/$defs/BattleStage"
     }
   ]
 }

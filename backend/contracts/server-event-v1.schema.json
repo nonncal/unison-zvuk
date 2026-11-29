@@ -37,6 +37,175 @@
       "title": "AckPayload",
       "type": "object"
     },
+    "Battle": {
+      "additionalProperties": false,
+      "description": "Karaoke battle: singers take turns on verses, the browser scores, the room votes.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "singing",
+            "voting",
+            "finished"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "trackId": {
+          "format": "uuid",
+          "title": "Trackid",
+          "type": "string"
+        },
+        "singers": {
+          "items": {
+            "$ref": "#/$defs/BattleSinger"
+          },
+          "maxItems": 4,
+          "minItems": 2,
+          "title": "Singers",
+          "type": "array"
+        },
+        "turns": {
+          "items": {
+            "$ref": "#/$defs/BattleTurn"
+          },
+          "maxItems": 40,
+          "minItems": 1,
+          "title": "Turns",
+          "type": "array"
+        },
+        "voterIds": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Voterids",
+          "type": "array"
+        },
+        "winnerId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Winnerid"
+        },
+        "startedAt": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Startedat",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "trackId",
+        "singers",
+        "turns",
+        "startedAt"
+      ],
+      "title": "Battle",
+      "type": "object"
+    },
+    "BattleSinger": {
+      "additionalProperties": false,
+      "properties": {
+        "participantId": {
+          "format": "uuid",
+          "title": "Participantid",
+          "type": "string"
+        },
+        "displayName": {
+          "title": "Displayname",
+          "type": "string"
+        },
+        "singingScore": {
+          "default": 0,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Singingscore",
+          "type": "integer"
+        },
+        "turnsScored": {
+          "default": 0,
+          "maximum": 40,
+          "minimum": 0,
+          "title": "Turnsscored",
+          "type": "integer"
+        },
+        "votes": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Votes",
+          "type": "integer"
+        },
+        "total": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "participantId",
+        "displayName"
+      ],
+      "title": "BattleSinger",
+      "type": "object"
+    },
+    "BattleTurn": {
+      "additionalProperties": false,
+      "properties": {
+        "singerId": {
+          "format": "uuid",
+          "title": "Singerid",
+          "type": "string"
+        },
+        "startMs": {
+          "maximum": 900000,
+          "minimum": 0,
+          "title": "Startms",
+          "type": "integer"
+        },
+        "endMs": {
+          "maximum": 900000,
+          "minimum": 0,
+          "title": "Endms",
+          "type": "integer"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Score"
+        }
+      },
+      "required": [
+        "singerId",
+        "startMs",
+        "endMs"
+      ],
+      "title": "BattleTurn",
+      "type": "object"
+    },
     "ClockReply": {
       "additionalProperties": false,
       "properties": {
@@ -1161,6 +1330,17 @@
         },
         "playlist": {
           "$ref": "#/$defs/Playlist"
+        },
+        "battle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Battle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [

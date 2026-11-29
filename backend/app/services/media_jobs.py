@@ -17,7 +17,15 @@ from app.contracts.models import WireModel
 class MediaRequest(WireModel):
     job_id: UUID
     source_checksum: Annotated[StrictStr, Field(pattern=r"^[a-f0-9]{64}$")]
-    content_type: Literal["audio/mpeg", "audio/wav", "audio/x-wav", "audio/mp4", "audio/x-m4a"]
+    content_type: Literal[
+        "audio/mpeg",
+        "audio/wav",
+        "audio/x-wav",
+        "audio/mp4",
+        "audio/x-m4a",
+        "audio/webm",
+        "audio/ogg",
+    ]
 
 
 class MediaReady(WireModel):

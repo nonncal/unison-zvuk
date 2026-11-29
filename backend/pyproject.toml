@@ -17,6 +17,8 @@ dependencies = [
   "cryptography>=44,<51",
   "prometheus-client>=0.22,<1",
   "pillow>=12,<14",
+  "yt-dlp>=2025.10.22",
+  "httpx>=0.28,<1",
 ]
 
 [dependency-groups]
@@ -46,7 +48,7 @@ strict = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["celery.*"]
+module = ["celery.*", "yt_dlp.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -14,7 +14,7 @@ STAMP = re.compile(r"\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]")
 OFFSET = re.compile(r"^\[offset:\s*([+-]?\d+)\s*\]", re.IGNORECASE | re.MULTILINE)
 META = re.compile(r"^\[[a-z]{2,8}:[^\]]*\]\s*$", re.IGNORECASE)
 WORD_STAMP = re.compile(r"<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>")
-Source = Literal["lrc", "text", "embedded"]
+Source = Literal["lrc", "text", "embedded", "lrclib"]
 
 
 def clean(text: str) -> str:

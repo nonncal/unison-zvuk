@@ -61,6 +61,12 @@ services:
       retries: 10
       start_period: 30s
 
+  importer:
+    restart: unless-stopped
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      storage-init: {condition: service_completed_successfully}
+
   postgres:
     restart: unless-stopped
   redis:

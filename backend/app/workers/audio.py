@@ -194,7 +194,7 @@ async def process_with_resources(
                 except DomainError:
                     pass  # Lyrics are optional and never fail a valid upload.
             track.title = title
-            track.artist = result.artist
+            track.artist = result.artist or track.artist
             track.status = "ready"
             track.error_code = None
             current.status = "ready"

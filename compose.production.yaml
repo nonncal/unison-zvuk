@@ -13,6 +13,9 @@ services:
   worker:
     environment:
       ENVIRONMENT: production
+  importer:
+    environment:
+      ENVIRONMENT: production
   migrate:
     environment:
       ENVIRONMENT: production
