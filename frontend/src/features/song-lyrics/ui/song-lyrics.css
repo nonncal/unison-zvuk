@@ -93,3 +93,40 @@
     transition: none;
   }
 }
+/* Running letters: the current line fills letter by letter, like a karaoke screen. */
+.running .letter {
+  display: inline;
+  color: var(--muted);
+  transition: color 0.12s linear;
+}
+.running .letter.lit {
+  color: var(--ink);
+}
+.lyrics-scroll li.now .running .letter.fresh {
+  display: inline-block;
+  white-space: pre;
+  animation: letter-pop 0.22s ease-out;
+}
+.lyrics .plain.running .letter {
+  opacity: 0.55;
+}
+.lyrics .plain.running .letter.lit {
+  opacity: 1;
+}
+@keyframes letter-pop {
+  from {
+    transform: translateY(-0.12em) scale(1.18);
+    color: var(--you);
+  }
+  to {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .running .letter {
+    transition: none;
+  }
+  .lyrics-scroll li.now .running .letter.fresh {
+    animation: none;
+  }
+}

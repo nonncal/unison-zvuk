@@ -16,7 +16,7 @@ export interface LyricLine {
 }
 export interface Lyrics {
   kind: 'synced' | 'plain'
-  source: 'lrc' | 'text' | 'embedded'
+  source: 'lrc' | 'text' | 'embedded' | 'lrclib'
   lines?: LyricLine[]
   text?: string
 }

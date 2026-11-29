@@ -3,17 +3,20 @@ import { lyricsApi, type Lyrics, type Track } from '@/entities/track'
 import { errorMessage } from '@/shared/lib/errors'
 import { activeLine } from '../lib/active-line'
 import { EditLyrics } from './EditLyrics'
+import { RunningLine, RunningPlain } from './RunningText'
 import './song-lyrics.css'
 const origin = {
   lrc: 'Текст из файла .lrc',
   text: 'Текст без таймкодов',
   embedded: 'Текст из тегов файла',
+  lrclib: 'Текст из открытой базы LRCLIB',
 }
 type Loaded = { key: string; lyrics: Lyrics | null; error: string }
 export function SongLyrics({
   roomId,
   track,
   positionMs,
+  playing = false,
   canEdit,
   onSeek,
   onChanged,
@@ -21,6 +24,7 @@ export function SongLyrics({
   roomId: string
   track: Track | undefined
   positionMs: number
+  playing?: boolean
   canEdit: boolean
   onSeek?: (ms: number) => void
   onChanged: () => void
@@ -96,26 +100,40 @@ export function SongLyrics({
           >
             {lyrics.kind === 'synced' ? (
               <ol>
-                {(lyrics.lines ?? []).map((line, i) => (
-                  <li
-                    key={`${line.t}-${i}`}
-                    ref={(node) => {
-                      if (i === index) current.current = node
-                    }}
-                    className={i === index ? 'now' : i < index ? 'past' : ''}
-                    aria-current={i === index ? 'true' : undefined}
-                  >
-                    {line.text &&
-                      (onSeek ? (
-                        <button onClick={() => onSeek(line.t)}>{line.text}</button>
-                      ) : (
-                        line.text
-                      ))}
-                  </li>
-                ))}
+                {(lyrics.lines ?? []).map((line, i, all) => {
+                  const text =
+                    i === index && line.text ? (
+                      <RunningLine
+                        text={line.text}
+                        startMs={line.t}
+                        nextMs={all[i + 1]?.t ?? track.durationMs ?? line.t + 5000}
+                        positionMs={positionMs}
+                        playing={playing}
+                      />
+                    ) : (
+                      line.text
+                    )
+                  return (
+                    <li
+                      key={`${line.t}-${i}`}
+                      ref={(node) => {
+                        if (i === index) current.current = node
+                      }}
+                      className={i === index ? 'now' : i < index ? 'past' : ''}
+                      aria-current={i === index ? 'true' : undefined}
+                    >
+                      {line.text &&
+                        (onSeek ? <button onClick={() => onSeek(line.t)}>{text}</button> : text)}
+                    </li>
+                  )
+                })}
               </ol>
             ) : (
-              <p className="plain">{lyrics.text}</p>
+              <RunningPlain
+                text={lyrics.text ?? ''}
+                positionMs={positionMs}
+                durationMs={track.durationMs}
+              />
             )}
           </div>
           <div className="lyrics-foot">
