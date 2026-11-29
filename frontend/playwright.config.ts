@@ -9,6 +9,7 @@ export default defineConfig({
   testMatch: api
     ? [
         'api.spec.ts',
+        'auth.spec.ts',
         'social.spec.ts',
         'timing.spec.ts',
         'experience.spec.ts',

@@ -29,7 +29,7 @@ pytestmark = pytest.mark.integration
 @pytest.fixture
 async def clients(database: AsyncEngine) -> AsyncIterator[list[AsyncClient]]:
     config = load_settings().model_copy(
-        update={"session_secret": SecretStr(secrets.token_urlsafe(48))}
+        update={"session_secret": SecretStr(secrets.token_urlsafe(48)), "groq_api_key": None}
     )
 
     class TestResources(Resources):

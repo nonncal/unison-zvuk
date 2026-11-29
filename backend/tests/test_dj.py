@@ -1,0 +1,132 @@
+import json
+from collections.abc import Iterator
+from uuid import uuid4
+
+import httpx
+import pytest
+from pydantic import SecretStr
+
+from app.config import Settings
+from app.db import models as dbm
+from app.domain.errors import DomainError
+from app.services.dj import ModelReply, build_context, suggest, validate_suggestions
+from app.services.groq import Groq
+
+
+@pytest.fixture
+def config(settings: Settings) -> Iterator[Settings]:
+    yield settings.model_copy(update={"groq_api_key": SecretStr("mock-provider-key")})
+
+
+def room_track(track_id: str) -> dict[str, str | None]:
+    return {
+        "kind": "roomTrack",
+        "track_id": track_id,
+        "title": None,
+        "artist": None,
+        "reason": "Подойдёт по настроению",
+    }
+
+
+def response(finish_reason: str = "stop", extra: bool = False) -> httpx.Response:
+    item = room_track(str(uuid4()))
+    if extra:
+        item["url"] = "https://example.com"
+    content = json.dumps({"reply": "Вот что можно включить.", "suggestions": [item]})
+    return httpx.Response(
+        200, json={"choices": [{"finish_reason": finish_reason, "message": {"content": content}}]}
+    )
+
+
+def test_context_contains_only_bounded_music_metadata() -> None:
+    track = dbm.Track(
+        id=uuid4(),
+        title="Ада ada@example.com " + "x" * 200,
+        artist="Исполнитель",
+        lyrics="Эта строка не покидает Unison",
+        duration_ms=180_000,
+    )
+    absent = uuid4()
+    room = dbm.Room(playlist={"trackIds": [str(absent), str(track.id)]})
+    old_song = dbm.ListeningHistory(title="Недавно слушали", artist="Квартет", duration_ms=32_000)
+    context = build_context(
+        room,
+        track.id,
+        [track],
+        [track.id, absent],
+        [old_song],
+        "Спокойнее https://example.com " + "x" * 600,
+        {"❤️": 2},
+    )
+    assert context.current is not None and context.current.duration_ms == 180_000
+    assert "ada@example.com" not in context.current.title and len(context.current.title) == 80
+    assert "lyrics" not in repr(context) and "Эта строка" not in repr(context)
+    assert context.queue == [str(track.id)] and context.recent == [context.current]
+    assert "https://" not in context.message and len(context.message) == 500
+    assert context.listening_history[0].title == "Недавно слушали"
+    assert context.reactions == {"❤️": 2}
+
+
+def test_unknown_and_duplicate_ids_are_dropped() -> None:
+    track = dbm.Track(id=uuid4(), title="Элегия", artist="Квартет", duration_ms=60_000)
+    context = build_context(dbm.Room(), None, [track], [], [], "", {})
+    item = room_track(str(track.id))
+    reply = ModelReply.model_validate(
+        {
+            "reply": "Начнём с элегии.",
+            "suggestions": [room_track(str(uuid4())), item, item],
+        }
+    )
+    result = validate_suggestions(reply, context)
+    assert len(result.suggestions) == 1
+    assert result.suggestions[0].title == "Элегия"
+    with pytest.raises(DomainError, match="DJ_BAD_RESPONSE"):
+        validate_suggestions(reply, build_context(dbm.Room(), None, [], [], [], "", {}))
+
+
+@pytest.mark.parametrize(("finish_reason", "extra"), [("length", False), ("stop", True)])
+async def test_groq_rejects_truncated_or_extra_fields(
+    config: Settings, finish_reason: str, extra: bool
+) -> None:
+    def provider(request: httpx.Request) -> httpx.Response:
+        assert request.url.host == "api.groq.com"
+        payload = json.loads(request.content)
+        assert payload["response_format"]["json_schema"]["strict"] is True
+        assert payload["response_format"]["json_schema"]["schema"]["additionalProperties"] is False
+        return response(finish_reason, extra)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(provider)) as client:
+        with pytest.raises(DomainError, match="DJ_BAD_RESPONSE"):
+            await Groq(config, client).complete("system", "{}", ModelReply)
+
+
+async def test_groq_retries_rate_limit_and_validates_result(config: Settings) -> None:
+    track = dbm.Track(id=uuid4(), title="Прелюдия", artist="И. С. Бах", duration_ms=120_000)
+    context = build_context(dbm.Room(), None, [track], [], [], "спокойнее", {})
+    attempts = 0
+
+    def provider(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        assert "спокойнее" in json.loads(request.content)["messages"][1]["content"]
+        if attempts == 1:
+            return httpx.Response(429, headers={"Retry-After": "0"})
+        content = json.dumps(
+            {"reply": "Поставим прелюдию.", "suggestions": [room_track(str(track.id))]}
+        )
+        return httpx.Response(
+            200, json={"choices": [{"finish_reason": "stop", "message": {"content": content}}]}
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(provider)) as client:
+        result = await suggest(Groq(config, client), context)
+    assert attempts == 2 and result.suggestions[0].title == "Прелюдия"
+
+
+async def test_groq_absent_key_never_calls_network(settings: Settings) -> None:
+    def provider(request: httpx.Request) -> httpx.Response:
+        pytest.fail("Groq must not be called without a key")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(provider)) as client:
+        with pytest.raises(DomainError, match="DJ_UNAVAILABLE"):
+            await Groq(settings, client).complete("system", "{}", ModelReply)
