@@ -1,4 +1,6 @@
 import { TrackSuggestions } from '@/features/suggest-track'
+import { AIDJ } from '@/features/ai-dj'
+import { ProfileMenu } from '@/features/auth'
 import { useState } from 'react'
 import { RoomPlayer } from '@/widgets/room-player'
 import './room-page.css'
@@ -153,6 +155,7 @@ export function Room() {
         </button>
         <div className="header-actions">
           <ThemeToggle />
+          <ProfileMenu />
           {isHost && (
             <button
               className="button button-secondary invite-button"
@@ -351,6 +354,15 @@ export function Room() {
           <div className="room-side">
             {gateway.mode === 'api' && (
               <div className="side-queue">
+                <AIDJ
+                  key={roomId}
+                  snapshot={snapshot}
+                  canEdit={canEdit}
+                  connected={connection === 'connected'}
+                  controlsDisabled={controlsDisabled}
+                  onSnapshot={received}
+                  onImported={reloadTracks}
+                />
                 <RoomPlaylist
                   snapshot={snapshot}
                   tracks={tracks}

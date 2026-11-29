@@ -1,15 +1,21 @@
 import './home-page.css'
 import { CreateRoomDialog } from '@/features/create-room'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { Brand } from '@/shared/ui/Brand'
 import { Cover } from '@/shared/ui/Cover'
 import { ModeNotice } from '@/shared/ui/ModeNotice'
 import { audioEngine } from '@/features/listen-together'
 import { ResumeRooms } from '@/features/resume-room'
+import { ProfileMenu } from '@/features/auth'
 import { ThemeToggle } from '@/shared/ui/ThemeToggle'
 export function Home() {
   const [create, setCreate] = useState(false)
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (hash === '#my-rooms') document.getElementById('my-rooms')?.scrollIntoView()
+  }, [hash])
   return (
     <div className="home-page">
       <header className="site-header">
@@ -19,6 +25,7 @@ export function Home() {
             Как это работает
           </a>
           <ThemeToggle />
+          <ProfileMenu />
         </div>
       </header>
       <ModeNotice />

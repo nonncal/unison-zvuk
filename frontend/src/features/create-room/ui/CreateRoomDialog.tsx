@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Dialog } from '@/shared/ui/Dialog'
 import { gateway } from '@/entities/room'
+import { useAccount } from '@/entities/user'
 import { errorMessage } from '@/shared/lib/errors'
 export function CreateRoomDialog({
   onClose,
@@ -17,6 +18,9 @@ export function CreateRoomDialog({
     [error, setError] = useState(''),
     [capacity, setCapacity] = useState(2),
     [moderated, setModerated] = useState(false)
+  const { data } = useAccount()
+  const profileName = data?.user?.displayName
+  const displayName = profileName ?? name.trim()
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
@@ -24,7 +28,7 @@ export function CreateRoomDialog({
     setError('')
     void onUnlock().catch(() => undefined)
     try {
-      const room = await gateway.create(name.trim(), title.trim(), { capacity, moderated })
+      const room = await gateway.create(displayName, title.trim(), { capacity, moderated })
       onClose()
       navigate(`/room/${room.roomId}`)
     } catch (e) {
@@ -40,21 +44,23 @@ export function CreateRoomDialog({
       }}
     >
       <p className="dialog-description">
-        Укажите своё имя и название. Ссылку для друзей вы получите сразу после создания.
+        Ссылку для друзей вы получите сразу после создания комнаты.
       </p>
       <form onSubmit={submit}>
-        <label className="field">
-          Как вас зовут
-          <input
-            autoFocus
-            required
-            minLength={1}
-            maxLength={32}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Ваше имя"
-          />
-        </label>
+        {!profileName && (
+          <label className="field">
+            Как вас зовут
+            <input
+              autoFocus
+              required
+              minLength={1}
+              maxLength={32}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Ваше имя"
+            />
+          </label>
+        )}
         <label className="field">
           Название комнаты
           <input required maxLength={64} value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -84,7 +90,7 @@ export function CreateRoomDialog({
         )}
         <button
           className="button button-primary full-width"
-          disabled={busy || !name.trim() || !title.trim()}
+          disabled={busy || !displayName || !title.trim()}
         >
           {busy ? 'Создаём комнату…' : 'Создать комнату'}
         </button>

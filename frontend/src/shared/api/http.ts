@@ -5,21 +5,27 @@ import { parseHTTP } from './protocol'
 import type { HTTPModels } from './generated/http-models'
 let csrfToken: string | null = null
 let bootstrapPromise: Promise<void> | null = null
-export async function request<T>(
+
+export function setCsrfToken(token: string | null) {
+  csrfToken = token
+}
+
+async function send<T>(
   path: string,
   init: RequestInit = {},
   schema?: keyof HTTPModels,
+  retrySession = true,
 ): Promise<T> {
-  if (init.method && !['GET', 'HEAD'].includes(init.method) && !csrfToken) {
+  const mutation = init.method && !['GET', 'HEAD'].includes(init.method)
+  if (mutation && !csrfToken) {
     bootstrapPromise ??= fetch(`${apiOrigin}/api/v1/bootstrap`, { credentials: 'include' })
       .then(async (response) => {
         if (!response.ok) throw new Error('Сервер недоступен. Проверьте соединение.')
         const data = parseHTTP('Bootstrap', await response.text())
         csrfToken = data.csrfToken
       })
-      .catch((error) => {
+      .finally(() => {
         bootstrapPromise = null
-        throw error
       })
     await bootstrapPromise
   }
@@ -43,6 +49,11 @@ export async function request<T>(
     const data = (await response.json().catch(() => ({}))) as {
       error?: { code: string; message: string }
     }
+    const code = data.error?.code
+    if (mutation && retrySession && (code === 'SESSION_EXPIRED' || code === 'CSRF_INVALID')) {
+      if (csrfToken === headers.get('X-CSRF-Token')) setCsrfToken(null)
+      return send<T>(path, init, schema, false)
+    }
     throw new AppError(
       data.error?.code ?? 'HTTP_ERROR',
       data.error?.message ?? 'Не удалось выполнить запрос. Попробуйте снова.',
@@ -51,6 +62,14 @@ export async function request<T>(
   if (response.status === 204) return undefined as T
   const raw = await response.text()
   return (schema ? parseHTTP(schema, raw) : JSON.parse(raw)) as T
+}
+
+export function request<T>(
+  path: string,
+  init?: RequestInit,
+  schema?: keyof HTTPModels,
+): Promise<T> {
+  return send<T>(path, init, schema)
 }
 
 export async function requestModel<K extends keyof HTTPModels>(
@@ -63,6 +82,6 @@ export async function requestModel<K extends keyof HTTPModels>(
 export const baseApi = createApi({
   reducerPath: 'httpApi',
   baseQuery: fakeBaseQuery<{ message: string }>(),
-  tagTypes: ['RoomTracks'],
+  tagTypes: ['RoomTracks', 'Account', 'AccountHistory'],
   endpoints: () => ({}),
 })

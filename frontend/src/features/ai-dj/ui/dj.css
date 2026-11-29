@@ -1,0 +1,69 @@
+.dj-panel {
+  margin-bottom: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--float);
+}
+
+.dj-panel summary {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.dj-panel summary::after {
+  content: '+';
+  margin-inline-start: auto;
+}
+
+.dj-panel[open] summary::after {
+  content: '−';
+}
+
+.dj-body {
+  padding: 0 0.9rem 0.9rem;
+}
+
+.dj-body form,
+.dj-suggestions li {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.dj-body textarea {
+  width: 100%;
+  padding: 0.65rem;
+  resize: vertical;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.4rem;
+  background: var(--ground);
+  color: var(--ink);
+  font: inherit;
+}
+
+.dj-body form button,
+.dj-suggestions button {
+  justify-self: start;
+}
+
+.dj-reply,
+.dj-suggestions li {
+  overflow-wrap: anywhere;
+}
+
+.dj-suggestions {
+  padding: 0;
+  list-style: none;
+}
+
+.dj-suggestions li {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.dj-suggestions li p {
+  margin: 0;
+}

@@ -1,0 +1,44 @@
+.profile-trigger {
+  white-space: nowrap;
+}
+
+.profile-initials {
+  font-weight: 700;
+  min-width: 1em;
+}
+
+.profile-form-switch {
+  margin-top: 1rem;
+}
+
+.profile-menu,
+.profile-identity,
+.profile-history li {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.profile-identity {
+  margin-bottom: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.profile-history {
+  list-style: none;
+  padding: 0;
+}
+
+.profile-history li {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.profile-history time {
+  font-size: 0.85rem;
+}
+
+@media (max-width: 680px) {
+  .room-header .profile-label {
+    display: none;
+  }
+}

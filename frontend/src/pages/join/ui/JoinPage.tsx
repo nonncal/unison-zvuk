@@ -4,6 +4,8 @@ import { Headphones, Link2 } from 'lucide-react'
 import { Brand } from '@/shared/ui/Brand'
 import { ModeNotice } from '@/shared/ui/ModeNotice'
 import { gateway, roomApi } from '@/entities/room'
+import { useAccount } from '@/entities/user'
+import { ProfileMenu } from '@/features/auth'
 import { audioEngine } from '@/features/listen-together'
 import type { Preview } from '@/entities/room'
 import { errorMessage, AppError } from '@/shared/lib/errors'
@@ -18,6 +20,9 @@ export function Join() {
       () => sessionStorage.getItem(`unison:waiting:${roomId}`) === '1',
     ),
     [busy, setBusy] = useState(false)
+  const { data } = useAccount()
+  const profileName = data?.user?.displayName
+  const displayName = profileName ?? name.trim()
   useEffect(() => {
     let active = true
     gateway
@@ -41,7 +46,7 @@ export function Join() {
         const result = await roomApi.admission(roomId)
         if (!active) return
         if (result.status === 'approved' || result.status === 'admitted') {
-          await gateway.join(roomId, token, name)
+          await gateway.join(roomId, token, displayName)
           if (!active) return
           sessionStorage.removeItem(`unison:waiting:${roomId}`)
           navigate(`/room/${roomId}`, { replace: true })
@@ -67,7 +72,7 @@ export function Join() {
       active = false
       clearTimeout(timer)
     }
-  }, [pending, roomId, token, name, navigate])
+  }, [pending, roomId, token, displayName, navigate])
   async function cancelWaiting() {
     try {
       await roomApi.cancelAdmission(roomId)
@@ -85,12 +90,12 @@ export function Join() {
     setError('')
     void audioEngine.unlock().catch(() => undefined)
     try {
-      await gateway.join(roomId, token, name.trim())
+      await gateway.join(roomId, token, displayName)
       navigate(`/room/${roomId}`, { replace: true })
     } catch (e) {
       if (e instanceof AppError && e.code === 'JOIN_PENDING') {
         sessionStorage.setItem(`unison:waiting:${roomId}`, '1')
-        sessionStorage.setItem(`unison:waiting:name:${roomId}`, name.trim())
+        sessionStorage.setItem(`unison:waiting:name:${roomId}`, displayName)
         setPending(true)
       } else setError(errorMessage(e))
       setBusy(false)
@@ -101,6 +106,7 @@ export function Join() {
     <div className="entry-page">
       <header className="site-header">
         <Brand />
+        <ProfileMenu />
       </header>
       <ModeNotice />
       <main className="entry-main">
@@ -110,8 +116,8 @@ export function Join() {
         <p className="soft-label">Вас приглашают в комнату</p>
         <h1>{preview?.title ?? 'Комната для совместного прослушивания'}</h1>
         <p className="entry-description">
-          Введите имя и войдите. Музыку в комнате слушают все одновременно, громкость — у каждого
-          своя.
+          {profileName ? `Вы войдёте как ${profileName}. ` : 'Введите имя и войдите. '}
+          Музыку в комнате слушают все одновременно, громкость — у каждого своя.
         </p>
         {pending ? (
           <div className="entry-form">
@@ -127,18 +133,20 @@ export function Join() {
           <p role="status">Открываем приглашение…</p>
         ) : preview && !full ? (
           <form className="entry-form" onSubmit={join}>
-            <label className="field">
-              Как вас зовут
-              <input
-                autoFocus
-                required
-                maxLength={32}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Ваше имя"
-              />
-            </label>
-            <button className="button button-primary full-width" disabled={busy || !name.trim()}>
+            {!profileName && (
+              <label className="field">
+                Как вас зовут
+                <input
+                  autoFocus
+                  required
+                  maxLength={32}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Ваше имя"
+                />
+              </label>
+            )}
+            <button className="button button-primary full-width" disabled={busy || !displayName}>
               <Headphones size={19} />
               {busy
                 ? 'Присоединяемся…'
