@@ -1,10 +1,10 @@
 # Контракт HTTP и WebSocket
 
-Версия протокола v1. Это спецификация для реализации, не описание существующего API. JSON UTF-8, camelCase на проводе, UUID как строки, timestamp UTC Unix milliseconds. Длительность/позиция — integer milliseconds. Python-модели используют aliases. HTTP OpenAPI генерируется FastAPI; WS-схемы Pydantic экспортируются в JSON Schema и типы TypeScript в CI. Успешные ответы не содержат приватные поля и хеши токенов.
+Версия протокола v1. JSON UTF-8, camelCase на проводе, UUID как строки, timestamp UTC Unix milliseconds. Длительность и позиция передаются целым числом миллисекунд. FastAPI генерирует OpenAPI, а Pydantic-схемы экспортируются в JSON Schema и типы TypeScript. Профиль с email доступен только владельцу.
 
 ## HTTP
 
-Origin один: SPA `/`, API `/api/v1`, WS `/ws/v1`. Все меняющие запросы требуют Origin allowlist, session cookie (кроме первичного создания) и CSRF token из bootstrap. Cookie `HttpOnly; Secure; SameSite=Lax`, Path=/, 24 ч; HTTPS обязателен вне localhost. Создание и загрузки поддерживают `Idempotency-Key` UUID, TTL 10 мин; повтор с иным payload возвращает 409.
+Origin один для SPA `/`, API `/api/v1` и WS `/ws/v1`. Изменяющие запросы требуют точного Origin, сессионной cookie и `X-CSRF-Token` из bootstrap или успешного входа. Cookie `HttpOnly; Secure; SameSite=Lax`, Path=/, 24 ч. HTTPS обязателен вне localhost. Создание и загрузки поддерживают `Idempotency-Key` UUID с TTL 10 мин. Повтор с другим телом возвращает 409.
 
 | Метод и путь                                              | Тело / результат                                                                              | Доступ                                                                             |
 | --------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -29,6 +29,23 @@ Origin один: SPA `/`, API `/api/v1`, WS `/ws/v1`. Все меняющие з
 Invite URL: `${APP_ORIGIN}/join/{roomId}#invite={randomToken}`; 32 random bytes base64url. Fragment не передаётся в обычный HTTP GET. Клиент читает token, сохраняет только в памяти до join и после успешного входа заменяет URL на `/room/{roomId}`. Referrer-Policy: no-referrer, no third-party scripts на join. В БД tokenHash для проверки + шифрованный secret для восстановления ссылки ведущим; ключ шифрования только у сервера. Публичный roomId сам по себе не разрешает вход или чтение.
 
 Ошибка HTTP: `{error:{code,message,requestId,details?}}`; детали не содержат токены, stack trace, storage keys. 400 bad request, 401 expired session, 403 forbidden, 404 not found, 409 conflict/full/pending, 410 closed/expired, 413 file too large, 415 unsupported media, 422 validation, 429 rate limited (`Retry-After`), 503 unavailable. Неверное приглашение: единая INVITE_INVALID без сведений о существовании комнаты.
+
+### Аккаунт и ИИ-диджей
+
+| Метод и путь от `/api/v1` | Тело запроса и успешный ответ |
+| --- | --- |
+| `GET /auth/me` | `{user: null}` для гостя, либо `{user: {id,email,displayName,initials}}` |
+| `POST /auth/register` | `{email,password,displayName}` → 201 `{user,csrfToken}` и новая cookie |
+| `POST /auth/login` | `{email,password}` → 200 `{user,csrfToken}` и новая cookie |
+| `POST /auth/logout` | Пустое тело → 204. Текущая сессия отзывается на сервере |
+| `GET /auth/history` | `{items: [{trackId,title,artist,playedAt}]}` для владельца аккаунта, до 100 последних песен за 90 дней |
+| `DELETE /auth/me` | `{password}` → 204. Удаляются профиль и история, отзываются сессии аккаунта |
+| `GET /rooms` | `{items: [{id,title,capacity,role}]}` с доступными открытыми комнатами. Для гостя список привязан к сессии, для аккаунта доступен после входа в другом браузере |
+| `POST /rooms/{roomId}/dj` | `{message?: string}`, максимум 500 символов → `{reply,suggestions}` |
+
+Вход связывает текущую гостевую сессию с профилем и меняет cookie и CSRF-токен. Активное участие сохраняется, имя меняется на имя из профиля. `POST /rooms/{roomId}/resume` позволяет аккаунту вернуться в открытое участие из текущей сессии. Email приводится к единому регистру. Пароль содержит от 8 до 128 символов и хранится как Argon2id-хеш. Неизвестный email и неверный пароль возвращают одинаковый 401 `INVALID_CREDENTIALS`. Регистрация ограничена тремя попытками на email и шестью на IP в минуту, вход — пятью на email и десятью на IP.
+
+Диджей доступен активным участникам комнаты. Лимиты — 3 запроса в минуту на сессию и 6 на комнату. Ответ содержит 1–5 элементов `{kind:"roomTrack",trackId,title,artist,reason}` или `{kind:"external",title,artist,reason}`. Для готового трека действуют правила очереди и предложений. Для внешнего трека клиент с правом управления вызывает `POST /rooms/{roomId}/imports` с `{query:"исполнитель - название",source:"youtube"}`, ждёт готовности и добавляет получившийся трек в очередь. HTTP-ответ видит инициатор, персональная история в комнату не рассылается. Ошибки `DJ_UNAVAILABLE`, `DJ_TIMEOUT` и `DJ_BAD_RESPONSE` возвращают 503. Исчерпание лимита возвращает 429 с `Retry-After`.
 
 ## WS handshake и конверты
 
