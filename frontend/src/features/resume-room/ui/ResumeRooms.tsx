@@ -24,9 +24,14 @@ export function ResumeRooms() {
   }, [userId])
   const rooms = result?.userId === userId ? (result?.rooms ?? []) : []
   if (!rooms.length && !userId) return null
+  const title = userId
+    ? 'Мои комнаты'
+    : rooms.length === 1
+      ? 'Ваша комната уже открыта'
+      : 'Ваши открытые комнаты'
   return (
     <section id="my-rooms" className="resume" aria-label="Ваши комнаты">
-      <h2>Мои комнаты</h2>
+      <h2>{title}</h2>
       {!rooms.length && <p className="field-hint">Открытых комнат пока нет.</p>}
       <ul>
         {rooms.map((room, index) => (
