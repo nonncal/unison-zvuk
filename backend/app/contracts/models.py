@@ -124,7 +124,7 @@ class DJRequest(InputModel):
     @field_validator("message")
     @classmethod
     def normalize_message(cls, value: str) -> str:
-        return plain_text(value)
+        return plain_text(value.replace("\r", " ").replace("\n", " ").replace("\t", " "))
 
 
 class DJRoomTrack(WireModel):

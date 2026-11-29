@@ -7,6 +7,7 @@ import pytest
 from pydantic import SecretStr
 
 from app.config import Settings
+from app.contracts.models import DJRequest
 from app.db import models as dbm
 from app.domain.errors import DomainError
 from app.services.dj import ModelReply, build_context, suggest, validate_suggestions
@@ -65,6 +66,11 @@ def test_context_contains_only_bounded_music_metadata() -> None:
     assert "https://" not in context.message and len(context.message) == 500
     assert context.listening_history[0].title == "Недавно слушали"
     assert context.reactions == {"❤️": 2}
+
+
+def test_message_accepts_multiline_text() -> None:
+    prompt = DJRequest.model_validate({"message": "Потише\nи спокойнее"})
+    assert prompt.message == "Потише и спокойнее"
 
 
 def test_unknown_and_duplicate_ids_are_dropped() -> None:
