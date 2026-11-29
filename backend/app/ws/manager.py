@@ -1,5 +1,6 @@
 import asyncio
 import time
+from collections import Counter, deque
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -16,6 +17,7 @@ from app.domain.playback import Playback, position_at
 from app.domain.rooms import Rooms
 from app.resources import Resources
 from app.services.clock import Clock
+from app.services.history import record_history
 from app.services.metrics import SyncState
 from app.services.security import Security
 from app.ws.connection import Connection
@@ -30,10 +32,21 @@ class Manager:
         self.connections: dict[UUID, Connection] = {}
         self.offline_since: dict[UUID, tuple[UUID, datetime]] = {}
         self.registry_lock = asyncio.Lock()
+        self.recent_reactions: deque[tuple[float, UUID, str]] = deque(maxlen=512)
         self.rooms = Rooms(self.settings, security, clock, self.presence)
         self.rooms.start_delay = self.start_delay
         self.playback = Playback(self.rooms, clock)
         self.metrics = resources.metrics
+
+    def reaction_counts(self, room_id: UUID) -> dict[str, int]:
+        cutoff = time.monotonic() - 600
+        return dict(
+            Counter(
+                emoji
+                for at, reaction_room, emoji in self.recent_reactions
+                if at >= cutoff and reaction_room == room_id
+            )
+        )
 
     def start_delay(self, room_id: UUID) -> int:
         active = [c for c in self.connections.values() if c.room_id == room_id and not c.close_code]
@@ -81,10 +94,20 @@ class Manager:
             )
         room = await self.rooms.room(db, connection.room_id)
         actor = await db.get(dbm.Participant, connection.participant_id)
+        session = (
+            await db.get(dbm.Session, connection.session_id) if connection.session_id else None
+        )
         if (
             actor is None
             or actor.left_at is not None
             or (actor.connection_generation != connection.generation)
+            or session is None
+            or (
+                session.id != actor.session_id
+                and (session.user_id is None or session.user_id != actor.user_id)
+            )
+            or session.token_hash != connection.session_token_hash
+            or session.expires_at <= datetime.now(UTC)
         ):
             raise DomainError(
                 "FORBIDDEN", "Подключение больше не действует", 403, details={"terminal": True}
@@ -97,14 +120,10 @@ class Manager:
         async with self.registry_lock:
             async with self.resources.sessions.begin() as db:
                 session = await self.security.session(
-                    db, websocket.cookies.get(self.settings.session_cookie)
+                    db, websocket.cookies.get(self.settings.session_cookie), lock=True
                 )
                 room = await self.rooms.room(db, room_id)
-                actor = await db.scalar(
-                    select(dbm.Participant).where(
-                        dbm.Participant.room_id == room.id, dbm.Participant.session_id == session.id
-                    )
-                )
+                actor = await self.rooms.membership(db, room.id, session, account=True)
                 if actor is None or actor.left_reason in {"left", "removed"}:
                     raise DomainError("FORBIDDEN", "Участие больше не действует", 403)
                 connection = Connection(
@@ -116,6 +135,8 @@ class Manager:
                     self.settings.ws_queue_size,
                     metrics=self.metrics,
                     now_ms=self.clock.now_ms,
+                    session_id=session.id,
+                    session_token_hash=session.token_hash,
                 )
                 if room.status != "active" or room.expires_at <= datetime.now(UTC):
                     reason = "closedByHost" if room.status == "closed" else "expired"
@@ -179,6 +200,8 @@ class Manager:
                     state = await db.get(dbm.PlaybackState, room_id)
                     assert state is not None
                     await self.playback.advance(db, room, state, self.clock.now_ms())
+                    if session.user_id and state.status == "playing" and state.track_id:
+                        await record_history(db, state.track_id, {session.user_id})
                     snapshot = await self.rooms.snapshot(db, room)
                     connection.put(
                         self.event(
@@ -409,6 +432,7 @@ class Manager:
                     raise DomainError(
                         "RATE_LIMITED", "Подождите немного перед следующей реакцией", 429
                     )
+                self.recent_reactions.append((time.monotonic(), room.id, command.payload.emoji))
                 self.broadcast(
                     room.id,
                     self.event(

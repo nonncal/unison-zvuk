@@ -49,6 +49,8 @@ class Connection:
     queue_size: int
     metrics: Metrics | None = None
     now_ms: Callable[[], int] | None = None
+    session_id: UUID | None = None
+    session_token_hash: str | None = None
     id: UUID = field(default_factory=uuid4)
     frames: deque[Frame] = field(default_factory=deque)
     available: asyncio.Event = field(default_factory=asyncio.Event)

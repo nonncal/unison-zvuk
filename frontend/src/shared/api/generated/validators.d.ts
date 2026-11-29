@@ -2,6 +2,14 @@ import type { ValidateFunction } from 'ajv'
 export const validateCommand: ValidateFunction<unknown>
 export const validateEvent: ValidateFunction<unknown>
 export const httpBootstrap: ValidateFunction<unknown>
+export const httpSignIn: ValidateFunction<unknown>
+export const httpSignUp: ValidateFunction<unknown>
+export const httpAccountPassword: ValidateFunction<unknown>
+export const httpAuthState: ValidateFunction<unknown>
+export const httpAuthResult: ValidateFunction<unknown>
+export const httpAccountHistory: ValidateFunction<unknown>
+export const httpDJRequest: ValidateFunction<unknown>
+export const httpDJResult: ValidateFunction<unknown>
 export const httpCreateRoom: ValidateFunction<unknown>
 export const httpCreateRoomResult: ValidateFunction<unknown>
 export const httpPreviewInvite: ValidateFunction<unknown>

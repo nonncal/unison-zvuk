@@ -59,7 +59,11 @@ services:
 
   api:
     build: {context: ./backend, target: api}
-    environment: *backend-env
+    environment:
+      <<: *backend-env
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_LLM_MODEL: ${GROQ_LLM_MODEL:-}
+      GROQ_TIMEOUT_SECONDS: ${GROQ_TIMEOUT_SECONDS:-}
     ports: ["127.0.0.1:8000:8000"]
     volumes: ["jobs-data:/jobs", "logs-data:/logs"]
     logging: {driver: none}

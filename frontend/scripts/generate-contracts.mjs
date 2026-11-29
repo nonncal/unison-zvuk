@@ -22,6 +22,9 @@ const ajv = new Ajv({
   code: { source: true, esm: true, lines: true },
 })
 ajv.addFormat('uuid', /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
+ajv.addFormat('email', /^[^\s@]+@[^\s@]+$/)
+ajv.addFormat('password', true)
+ajv.addKeyword('discriminator')
 const exports = {}
 for (const [file, name] of [
   ['client-command-v1', 'ClientCommand'],

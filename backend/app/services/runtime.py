@@ -7,7 +7,7 @@ from sqlalchemy import BigInteger, and_, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.db import models as dbm
-from app.domain.playback import position_at, promote
+from app.domain.playback import position_at
 from app.resources import Resources
 from app.services.cleanup import Cleanup
 from app.services.clock import Clock
@@ -319,7 +319,7 @@ class Runtime:
                     )
                 )
                 if reason:
-                    promote(state, self.clock.now_ms())
+                    await self.rooms.promote_playback(db, state, self.clock.now_ms())
                     state.position_ms = position_at(state, self.clock.now_ms())
                     if state.status == "playing":
                         state.status = (

@@ -7,6 +7,8 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
+import httpx
+from anyio import CapacityLimiter
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -17,9 +19,11 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
+from app.api.auth import router as auth_router
 from app.api.battle import router as battle_router
 from app.api.body_limit import RequestBodyLimit
 from app.api.covers import router as covers_router
+from app.api.dj import router as dj_router
 from app.api.lyrics import router as lyrics_router
 from app.api.media import router as media_router
 from app.api.rooms import error_body, router
@@ -29,6 +33,7 @@ from app.contracts.models import Health, HTTPError
 from app.db.models import Upload
 from app.domain.errors import DomainError
 from app.resources import Resources, health_result
+from app.services.groq import Groq
 from app.services.logging import configure_logging
 from app.services.runtime import Runtime
 from app.services.security import Security
@@ -52,6 +57,8 @@ class UnisonAPI(FastAPI):
                     operation["security"] = [
                         {"SessionCookie": [], **({"CSRFToken": []} if mutation else {})}
                     ]
+                    if path == "/api/v1/auth/me" and method == "get":
+                        operation["security"].append({})
                     if mutation:
                         operation.setdefault("parameters", []).append(
                             {
@@ -80,6 +87,11 @@ def create_app(
         configure_logging(config, "api")
         app.state.resources = resource_factory(config)
         app.state.settings = config
+        app.state.password_jobs = CapacityLimiter(2)
+        client = (
+            httpx.AsyncClient(timeout=config.groq_timeout_seconds) if config.groq_api_key else None
+        )
+        app.state.groq = Groq(config, client) if client else None
         app.state.resources.metrics.start()
         try:
             if start_runtime:
@@ -87,6 +99,8 @@ def create_app(
                 await app.state.runtime.start()
             yield
         finally:
+            if client is not None:
+                await client.aclose()
             if start_runtime:
                 await app.state.runtime.stop()
             await app.state.resources.close()
@@ -105,6 +119,8 @@ def create_app(
     )
     app.state.settings = config
     app.include_router(router)
+    app.include_router(auth_router)
+    app.include_router(dj_router)
     app.include_router(media_router)
     app.include_router(covers_router)
     app.include_router(lyrics_router)

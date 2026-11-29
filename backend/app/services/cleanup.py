@@ -17,6 +17,7 @@ from app.db import models as dbm
 from app.domain.media import Media
 from app.domain.rooms import Rooms
 from app.resources import Resources
+from app.services.history import HISTORY_RETENTION
 from app.services.processing import LEASE_SECONDS, Processing
 from app.services.security import Security
 from app.services.storage import Storage
@@ -143,6 +144,11 @@ class Cleanup:
         async with self.resources.sessions.begin() as db:
             await db.execute(delete(dbm.CommandReceipt).where(dbm.CommandReceipt.expires_at <= now))
             await db.execute(delete(dbm.HttpReceipt).where(dbm.HttpReceipt.expires_at <= now))
+            await db.execute(
+                delete(dbm.ListeningHistory).where(
+                    dbm.ListeningHistory.played_at < now - HISTORY_RETENTION
+                )
+            )
             referenced = (
                 select(dbm.Participant.id)
                 .where(dbm.Participant.session_id == dbm.Session.id)

@@ -29,6 +29,316 @@
       "title": "Bootstrap",
       "type": "object"
     },
+    "SignIn": {
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "format": "email",
+          "title": "Email",
+          "type": "string"
+        },
+        "password": {
+          "format": "password",
+          "maxLength": 128,
+          "minLength": 8,
+          "title": "Password",
+          "type": "string",
+          "writeOnly": true
+        }
+      },
+      "required": [
+        "email",
+        "password"
+      ],
+      "title": "SignIn",
+      "type": "object"
+    },
+    "SignUp": {
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "format": "email",
+          "title": "Email",
+          "type": "string"
+        },
+        "password": {
+          "format": "password",
+          "maxLength": 128,
+          "minLength": 8,
+          "title": "Password",
+          "type": "string",
+          "writeOnly": true
+        },
+        "displayName": {
+          "maxLength": 32,
+          "minLength": 1,
+          "title": "Displayname",
+          "type": "string"
+        }
+      },
+      "required": [
+        "email",
+        "password",
+        "displayName"
+      ],
+      "title": "SignUp",
+      "type": "object"
+    },
+    "AccountPassword": {
+      "additionalProperties": false,
+      "properties": {
+        "password": {
+          "format": "password",
+          "maxLength": 128,
+          "minLength": 8,
+          "title": "Password",
+          "type": "string",
+          "writeOnly": true
+        }
+      },
+      "required": [
+        "password"
+      ],
+      "title": "AccountPassword",
+      "type": "object"
+    },
+    "AccountProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "email": {
+          "format": "email",
+          "title": "Email",
+          "type": "string"
+        },
+        "displayName": {
+          "title": "Displayname",
+          "type": "string"
+        },
+        "initials": {
+          "title": "Initials",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "displayName",
+        "initials"
+      ],
+      "title": "AccountProfile",
+      "type": "object"
+    },
+    "AuthState": {
+      "additionalProperties": false,
+      "properties": {
+        "user": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AccountProfile"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "user"
+      ],
+      "title": "AuthState",
+      "type": "object"
+    },
+    "AuthResult": {
+      "additionalProperties": false,
+      "properties": {
+        "user": {
+          "$ref": "#/$defs/AccountProfile"
+        },
+        "csrfToken": {
+          "title": "Csrftoken",
+          "type": "string"
+        }
+      },
+      "required": [
+        "user",
+        "csrfToken"
+      ],
+      "title": "AuthResult",
+      "type": "object"
+    },
+    "ListeningEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "trackId": {
+          "format": "uuid",
+          "title": "Trackid",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "artist": {
+          "title": "Artist",
+          "type": "string"
+        },
+        "playedAt": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Playedat",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "trackId",
+        "title",
+        "artist",
+        "playedAt"
+      ],
+      "title": "ListeningEntry",
+      "type": "object"
+    },
+    "AccountHistory": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ListeningEntry"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "AccountHistory",
+      "type": "object"
+    },
+    "DJRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "title": "DJRequest",
+      "type": "object"
+    },
+    "DJExternalTrack": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "external",
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "artist": {
+          "title": "Artist",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "title",
+        "artist",
+        "reason"
+      ],
+      "title": "DJExternalTrack",
+      "type": "object"
+    },
+    "DJRoomTrack": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "roomTrack",
+          "title": "Kind",
+          "type": "string"
+        },
+        "trackId": {
+          "format": "uuid",
+          "title": "Trackid",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "artist": {
+          "title": "Artist",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "trackId",
+        "title",
+        "artist",
+        "reason"
+      ],
+      "title": "DJRoomTrack",
+      "type": "object"
+    },
+    "DJResult": {
+      "additionalProperties": false,
+      "properties": {
+        "reply": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Reply",
+          "type": "string"
+        },
+        "suggestions": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "external": "#/$defs/DJExternalTrack",
+                "roomTrack": "#/$defs/DJRoomTrack"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/DJRoomTrack"
+              },
+              {
+                "$ref": "#/$defs/DJExternalTrack"
+              }
+            ]
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "title": "Suggestions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "reply",
+        "suggestions"
+      ],
+      "title": "DJResult",
+      "type": "object"
+    },
     "CreateRoom": {
       "additionalProperties": false,
       "properties": {
@@ -1881,6 +2191,30 @@
   "anyOf": [
     {
       "$ref": "#/$defs/Bootstrap"
+    },
+    {
+      "$ref": "#/$defs/SignIn"
+    },
+    {
+      "$ref": "#/$defs/SignUp"
+    },
+    {
+      "$ref": "#/$defs/AccountPassword"
+    },
+    {
+      "$ref": "#/$defs/AuthState"
+    },
+    {
+      "$ref": "#/$defs/AuthResult"
+    },
+    {
+      "$ref": "#/$defs/AccountHistory"
+    },
+    {
+      "$ref": "#/$defs/DJRequest"
+    },
+    {
+      "$ref": "#/$defs/DJResult"
     },
     {
       "$ref": "#/$defs/CreateRoom"

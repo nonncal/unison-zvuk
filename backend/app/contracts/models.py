@@ -6,7 +6,9 @@ from uuid import UUID
 from pydantic import (
     BaseModel,
     ConfigDict,
+    EmailStr,
     Field,
+    SecretStr,
     StrictBool,
     StrictInt,
     StrictStr,
@@ -69,6 +71,83 @@ class CloseRoom(InputModel):
 
 class EmptyPayload(WireModel):
     pass
+
+
+class SignIn(InputModel):
+    email: EmailStr
+    password: Annotated[SecretStr, Field(min_length=8, max_length=128)]
+
+
+class SignUp(SignIn):
+    display_name: Annotated[StrictStr, Field(min_length=1, max_length=32)]
+
+    @field_validator("display_name", mode="before")
+    @classmethod
+    def normalize_name(cls, value: object) -> object:
+        return plain_text(value) if isinstance(value, str) else value
+
+
+class AccountProfile(WireModel):
+    id: UUID
+    email: EmailStr
+    display_name: StrictStr
+    initials: StrictStr
+
+
+class AuthState(WireModel):
+    user: AccountProfile | None
+
+
+class AuthResult(WireModel):
+    user: AccountProfile
+    csrf_token: StrictStr
+
+
+class AccountPassword(InputModel):
+    password: Annotated[SecretStr, Field(min_length=8, max_length=128)]
+
+
+class ListeningEntry(WireModel):
+    track_id: UUID
+    title: StrictStr
+    artist: StrictStr
+    played_at: Milliseconds
+
+
+class AccountHistory(WireModel):
+    items: list[ListeningEntry]
+
+
+class DJRequest(InputModel):
+    message: Annotated[StrictStr, Field(max_length=500)] = ""
+
+    @field_validator("message")
+    @classmethod
+    def normalize_message(cls, value: str) -> str:
+        return plain_text(value)
+
+
+class DJRoomTrack(WireModel):
+    kind: Literal["roomTrack"]
+    track_id: UUID
+    title: StrictStr
+    artist: StrictStr
+    reason: StrictStr
+
+
+class DJExternalTrack(WireModel):
+    kind: Literal["external"]
+    title: StrictStr
+    artist: StrictStr
+    reason: StrictStr
+
+
+DJSuggestion = Annotated[DJRoomTrack | DJExternalTrack, Field(discriminator="kind")]
+
+
+class DJResult(WireModel):
+    reply: Annotated[StrictStr, Field(min_length=1, max_length=400)]
+    suggestions: Annotated[list[DJSuggestion], Field(min_length=1, max_length=5)]
 
 
 class PendingTransition(WireModel):

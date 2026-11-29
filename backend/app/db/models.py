@@ -34,6 +34,14 @@ class Base(DeclarativeBase):
     )
 
 
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    display_name: Mapped[str] = mapped_column(String(32))
+    password_hash: Mapped[str] = mapped_column(String(255))
+
+
 class Session(Base):
     __tablename__ = "sessions"
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -41,6 +49,9 @@ class Session(Base):
     csrf_hash: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    user_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
 
 
 class Room(Base):
@@ -100,6 +111,9 @@ class Participant(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     room_id: Mapped[UUID] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), index=True)
     session_id: Mapped[UUID] = mapped_column(ForeignKey("sessions.id", ondelete="RESTRICT"))
+    user_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
     display_name: Mapped[str] = mapped_column(String(32))
     role: Mapped[str] = mapped_column(String(16), default="listener")
     can_edit: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
@@ -164,6 +178,29 @@ class Track(Base):
     license_id: Mapped[str | None] = mapped_column(String(64))
     license_uri: Mapped[str | None] = mapped_column(String(512))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RoomPlay(Base):
+    __tablename__ = "room_plays"
+    room_id: Mapped[UUID] = mapped_column(
+        ForeignKey("rooms.id", ondelete="CASCADE"), primary_key=True
+    )
+    track_id: Mapped[UUID] = mapped_column(
+        ForeignKey("tracks.id", ondelete="CASCADE"), primary_key=True
+    )
+    played_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ListeningHistory(Base):
+    __tablename__ = "listening_history"
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    track_id: Mapped[UUID] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    artist: Mapped[str] = mapped_column(String(200))
+    duration_ms: Mapped[int | None] = mapped_column(BigInteger)
+    played_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
 class PlaybackState(Base):

@@ -55,6 +55,9 @@ def configure(directory: Path, origin: str) -> None:
         "METRICS_TOKEN_FILE": str(directory / "metrics.token"),
         "GRAFANA_PASSWORD_FILE": str(directory / "grafana.password"),
         "TLS_CERT_DIR": str(directory / "tls"),
+        "GROQ_API_KEY": "",
+        "GROQ_LLM_MODEL": "",
+        "GROQ_TIMEOUT_SECONDS": "",
     }
     with (directory / "compose.env").open("x") as file:
         os.chmod(file.name, 0o600)

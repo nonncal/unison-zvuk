@@ -1,5 +1,4 @@
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -41,12 +40,16 @@ async def transaction(request: Request) -> AsyncIterator[AsyncSession]:
 Database = Annotated[AsyncSession, Depends(transaction, scope="function")]
 
 
-async def actor_session(request: Request, db: AsyncSession, mutation: bool = False) -> Session:
+async def actor_session(
+    request: Request, db: AsyncSession, mutation: bool = False, *, lock: bool | None = None
+) -> Session:
     _, security, _, _ = services(request)
     if mutation:
         security.check_origin(request.headers.get("origin"))
     session = await security.session(
-        db, request.cookies.get(security.settings.session_cookie), lock=mutation
+        db,
+        request.cookies.get(security.settings.session_cookie),
+        lock=mutation if lock is None else lock,
     )
     if mutation:
         security.check_csrf(session, request.headers.get("x-csrf-token"))
@@ -83,16 +86,7 @@ async def bootstrap(request: Request, response: Response, db: Database) -> wire.
             raise
         session, cookie = await security.new_session(db)
     assert cookie is not None
-    response.set_cookie(
-        security.settings.session_cookie,
-        cookie,
-        httponly=True,
-        secure=security.settings.cookie_secure,
-        samesite="lax",
-        path="/",
-        expires=session.expires_at,
-        max_age=max(0, int((session.expires_at - datetime.now(UTC)).total_seconds())),
-    )
+    security.set_cookie(response, session, cookie)
     return wire.Bootstrap(
         csrf_token=security.csrf(cookie),
         limits={

@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     log_dir: Path | None = None
     metrics_token: SecretStr | None = None
+    groq_api_key: SecretStr | None = None
+    groq_llm_model: str = "openai/gpt-oss-120b"
+    groq_timeout_seconds: float = Field(default=12, ge=1, le=25)
 
     @model_validator(mode="after")
     def validate_security(self) -> Self:
@@ -112,6 +115,9 @@ def write_development_env(path: Path) -> None:
         "S3_REGION=us-east-1",
         f"S3_ACCESS_KEY={access}",
         f"S3_SECRET_KEY={storage_secret}",
+        "GROQ_API_KEY=",
+        "GROQ_LLM_MODEL=",
+        "GROQ_TIMEOUT_SECONDS=",
     ]
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w") as file:

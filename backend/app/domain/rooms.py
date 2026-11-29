@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
@@ -14,6 +14,7 @@ from app.db import models as dbm
 from app.domain.errors import DomainError
 from app.domain.playlist import next_track
 from app.services.clock import Clock
+from app.services.history import record_history, record_room_play
 from app.services.security import Security, payload_hash
 
 
@@ -62,27 +63,69 @@ class Rooms:
     async def member(
         self, db: AsyncSession, room: dbm.Room, session_id: UUID, host: bool = False
     ) -> dbm.Participant:
-        actor = await db.scalar(
-            select(dbm.Participant).where(
-                dbm.Participant.room_id == room.id,
-                dbm.Participant.session_id == session_id,
-                dbm.Participant.left_at.is_(None),
-            )
-        )
-        if actor is None or (
-            host and (actor.role != "host" or room.host_participant_id != actor.id)
+        session = await db.get(dbm.Session, session_id)
+        actor = await self.membership(db, room.id, session, account=True) if session else None
+        if (
+            actor is None
+            or actor.left_at is not None
+            or (host and (actor.role != "host" or room.host_participant_id != actor.id))
         ):
             raise DomainError("FORBIDDEN", "Нет доступа к этому действию", 403)
         return actor
 
+    async def membership(
+        self, db: AsyncSession, room_id: UUID, session: dbm.Session, *, account: bool = False
+    ) -> dbm.Participant | None:
+        owner = dbm.Participant.session_id == session.id
+        if account and session.user_id is not None:
+            owner = or_(owner, dbm.Participant.user_id == session.user_id)
+        return await db.scalar(
+            select(dbm.Participant)
+            .where(dbm.Participant.room_id == room_id, owner)
+            .order_by(
+                (dbm.Participant.session_id == session.id).desc(),
+                dbm.Participant.left_at.is_(None).desc(),
+                dbm.Participant.joined_at.desc(),
+                dbm.Participant.id,
+            )
+            .limit(1)
+        )
+
+    async def display_name(self, db: AsyncSession, session: dbm.Session, guest_name: str) -> str:
+        user = await db.get(dbm.User, session.user_id) if session.user_id else None
+        return user.display_name if user else guest_name
+
+    async def promote_playback(
+        self, db: AsyncSession, state: dbm.PlaybackState, now_ms: int
+    ) -> bool:
+        from app.domain.playback import promote
+
+        was_playing = state.status == "playing"
+        changed = promote(state, now_ms)
+        if changed and not was_playing and state.status == "playing" and state.track_id:
+            await record_room_play(db, state.room_id, state.track_id)
+            if self.presence:
+                actors = await db.scalars(
+                    select(dbm.Participant).where(
+                        dbm.Participant.room_id == state.room_id,
+                        dbm.Participant.left_at.is_(None),
+                        dbm.Participant.user_id.is_not(None),
+                    )
+                )
+                users = {
+                    actor.user_id
+                    for actor in actors
+                    if actor.user_id is not None
+                    and self.presence(actor.id, actor.connection_generation)[0] == "online"
+                }
+                await record_history(db, state.track_id, users)
+        return changed
+
     async def snapshot(self, db: AsyncSession, room: dbm.Room) -> wire.Snapshot:
         state = await db.get(dbm.PlaybackState, room.id)
         assert state is not None
-        if self.clock is not None:
-            from app.domain.playback import promote
-
-            if promote(state, self.clock.now_ms()):
-                await db.flush()
+        if self.clock is not None and await self.promote_playback(db, state, self.clock.now_ms()):
+            await db.flush()
         participants = (
             await db.scalars(
                 select(dbm.Participant)
@@ -188,7 +231,8 @@ class Rooms:
             id=uuid4(),
             room_id=room.id,
             session_id=session.id,
-            display_name=payload.display_name,
+            user_id=session.user_id,
+            display_name=await self.display_name(db, session, payload.display_name),
             role="host",
         )
         db.add(host)
@@ -258,11 +302,7 @@ class Rooms:
         ):
             raise DomainError("INVITE_INVALID", "Приглашение недействительно", 404)
         self.active(room)
-        actor = await db.scalar(
-            select(dbm.Participant).where(
-                dbm.Participant.room_id == room.id, dbm.Participant.session_id == session.id
-            )
-        )
+        actor = await self.membership(db, room.id, session, account=True)
         if actor is not None and actor.left_reason == "removed":
             raise DomainError("FORBIDDEN", "Ведущий удалил вас из этой комнаты", 403)
         if (actor is None or actor.left_at is not None) and room.moderated:
@@ -297,12 +337,14 @@ class Rooms:
             if (count or 0) + (reserved or 0) >= room.capacity:
                 raise DomainError("ROOM_FULL", "В комнате нет свободных мест")
             role = "listener"
+            display_name = await self.display_name(db, session, payload.display_name)
             if actor is None:
                 actor = dbm.Participant(
                     id=uuid4(),
                     room_id=room.id,
                     session_id=session.id,
-                    display_name=payload.display_name,
+                    user_id=session.user_id,
+                    display_name=display_name,
                     role=role,
                 )
                 db.add(actor)
@@ -310,7 +352,7 @@ class Rooms:
                 actor.left_at = None
                 actor.left_reason = None
                 actor.role = role
-                actor.display_name = payload.display_name
+                actor.display_name = display_name
                 actor.joined_at = datetime.now(UTC)
             await db.flush()
             room.empty_since = None
@@ -394,11 +436,11 @@ class Rooms:
                     )
                 },
             )
-        from app.domain.playback import position_at, promote
+        from app.domain.playback import position_at
 
         now = datetime.now(UTC)
         now_ms = self.clock.now_ms() if self.clock else milliseconds(now)
-        promote(state, now_ms)
+        await self.promote_playback(db, state, now_ms)
         if state.status == "playing":
             state.position_ms = position_at(state, now_ms)
             state.status = "paused" if state.position_ms < state.duration_ms else "ended"

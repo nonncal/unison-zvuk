@@ -19,11 +19,33 @@ router = APIRouter(prefix="/api/v1")
 @router.get("/rooms", response_model=wire.MyRooms)
 async def my_rooms(request: Request, db: Database) -> wire.MyRooms:
     session = await actor_session(request, db)
+    owner = dbm.Participant.session_id == session.id
+    if session.user_id is not None:
+        owner = or_(owner, dbm.Participant.user_id == session.user_id)
+    latest = (
+        select(
+            dbm.Participant.id.label("participant_id"),
+            func.row_number()
+            .over(
+                partition_by=dbm.Participant.room_id,
+                order_by=(
+                    (dbm.Participant.session_id == session.id).desc(),
+                    dbm.Participant.left_at.is_(None).desc(),
+                    dbm.Participant.joined_at.desc(),
+                    dbm.Participant.id,
+                ),
+            )
+            .label("rank"),
+        )
+        .where(owner)
+        .subquery()
+    )
     rows = await db.execute(
         select(dbm.Room, dbm.Participant)
         .join(dbm.Participant, dbm.Participant.room_id == dbm.Room.id)
+        .join(latest, latest.c.participant_id == dbm.Participant.id)
         .where(
-            dbm.Participant.session_id == session.id,
+            latest.c.rank == 1,
             or_(dbm.Participant.left_at.is_(None), dbm.Participant.left_reason == "offlineTimeout"),
             dbm.Room.status == "active",
             dbm.Room.expires_at > datetime.now(UTC),
@@ -46,11 +68,7 @@ async def resume(
     _, _, rooms, _ = services(request)
     room = await rooms.room(db, room_id)
     rooms.active(room)
-    actor = await db.scalar(
-        select(dbm.Participant).where(
-            dbm.Participant.room_id == room.id, dbm.Participant.session_id == session.id
-        )
-    )
+    actor = await rooms.membership(db, room.id, session, account=True)
     if actor is None or (actor.left_at is not None and actor.left_reason != "offlineTimeout"):
         raise DomainError("FORBIDDEN", "Откройте приглашение в эту комнату", 403)
     if actor.left_at is not None:
@@ -160,9 +178,7 @@ async def player(
     state = await db.get(dbm.PlaybackState, room.id)
     assert state is not None
     now = rooms.clock.now_ms() if rooms.clock else milliseconds(datetime.now(UTC))
-    from app.domain.playback import promote
-
-    promote(state, now)
+    await rooms.promote_playback(db, state, now)
     await edit(db, room, actor, state, payload, now, lead_ms=rooms.start_delay(room.id))
     await rooms.emit_snapshot(db, room)
     return await rooms.snapshot(db, room)
@@ -180,12 +196,7 @@ async def entry(
         raise DomainError("INVITE_INVALID", "Приглашение недействительно", 404)
     room = await rooms.room(db, room_id)
     rooms.active(room)
-    actor = await db.scalar(
-        select(dbm.Participant).where(
-            dbm.Participant.room_id == room.id,
-            dbm.Participant.session_id == session.id,
-        )
-    )
+    actor = await rooms.membership(db, room.id, session, account=True)
     if actor and actor.left_reason == "removed":
         raise DomainError("FORBIDDEN", "Ведущий удалил вас из этой комнаты", 403)
     if (actor and actor.left_at is None) or not room.moderated:
@@ -220,17 +231,18 @@ async def entry(
         )
         if (count or 0) >= 50:
             raise DomainError("WAITING_FULL", "Зал ожидания заполнен. Попробуйте позже.", 429)
+        display_name = await rooms.display_name(db, session, payload.display_name)
         if admission is None:
             admission = dbm.Admission(
                 id=uuid4(),
                 room_id=room.id,
                 session_id=session.id,
-                display_name=payload.display_name,
+                display_name=display_name,
                 expires_at=now + timedelta(minutes=15),
             )
             db.add(admission)
         admission.status = "pending"
-        admission.display_name = payload.display_name
+        admission.display_name = display_name
         admission.created_at = now
         admission.expires_at = now + timedelta(minutes=15)
     return wire.EntryResult(status="pending")

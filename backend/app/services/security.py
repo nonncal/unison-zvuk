@@ -9,6 +9,7 @@ from typing import Any
 from cryptography.fernet import Fernet
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.responses import Response
 
 from app.config import Settings
 from app.db.models import Session
@@ -53,6 +54,27 @@ class Security:
         db.add(session)
         await db.flush()
         return session, cookie
+
+    def rotate_session(self, session: Session) -> str:
+        cookie = secrets.token_urlsafe(32)
+        session.token_hash = self.digest("session", cookie)
+        session.csrf_hash = self.digest("csrf", self.csrf(cookie))
+        session.expires_at = datetime.now(UTC) + timedelta(
+            seconds=self.settings.session_ttl_seconds
+        )
+        return cookie
+
+    def set_cookie(self, response: Response, session: Session, cookie: str) -> None:
+        response.set_cookie(
+            self.settings.session_cookie,
+            cookie,
+            httponly=True,
+            secure=self.settings.cookie_secure,
+            samesite="lax",
+            path="/",
+            expires=session.expires_at,
+            max_age=max(0, int((session.expires_at - datetime.now(UTC)).total_seconds())),
+        )
 
     def check_origin(self, origin: str | None) -> None:
         if origin != self.settings.app_origin.rstrip("/"):

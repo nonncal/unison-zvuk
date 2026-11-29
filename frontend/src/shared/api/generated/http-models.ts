@@ -1,7 +1,15 @@
-import type { Bootstrap, CreateRoom, CreateRoomResult, PreviewInvite, PreviewResult, JoinRoom, JoinRoomResult, CloseRoom, Snapshot, InviteResult, ReserveUpload, ReserveUploadResult, CompleteUpload, CompleteUploadResult, Track, Lyrics, TrackList, PlaybackURL, HTTPError, RoomSettings, EditorPermission, PlayerAction, AdmissionStatus, EntryResult, WaitingList, AdmissionDecision, MyRooms, MemberAction, ImportTrack, ImportTrackResult, SongSearchResult, Battle, StartBattle, BattleTurnScore, BattleVote, BattleStage } from './http-v1'
+import type { Bootstrap, SignIn, SignUp, AccountPassword, AuthState, AuthResult, AccountHistory, DJRequest, DJResult, CreateRoom, CreateRoomResult, PreviewInvite, PreviewResult, JoinRoom, JoinRoomResult, CloseRoom, Snapshot, InviteResult, ReserveUpload, ReserveUploadResult, CompleteUpload, CompleteUploadResult, Track, Lyrics, TrackList, PlaybackURL, HTTPError, RoomSettings, EditorPermission, PlayerAction, AdmissionStatus, EntryResult, WaitingList, AdmissionDecision, MyRooms, MemberAction, ImportTrack, ImportTrackResult, SongSearchResult, Battle, StartBattle, BattleTurnScore, BattleVote, BattleStage } from './http-v1'
 
 export interface HTTPModels {
   Bootstrap: Bootstrap
+  SignIn: SignIn
+  SignUp: SignUp
+  AccountPassword: AccountPassword
+  AuthState: AuthState
+  AuthResult: AuthResult
+  AccountHistory: AccountHistory
+  DJRequest: DJRequest
+  DJResult: DJResult
   CreateRoom: CreateRoom
   CreateRoomResult: CreateRoomResult
   PreviewInvite: PreviewInvite

@@ -53,7 +53,7 @@ class Playback:
     async def advance(
         self, db: AsyncSession, room: dbm.Room, state: dbm.PlaybackState, now_ms: int
     ) -> None:
-        changed = promote(state, now_ms)
+        changed = await self.rooms.promote_playback(db, state, now_ms)
         if (
             state.status == "playing"
             and state.pending_transition is None
@@ -208,7 +208,7 @@ class Playback:
         assert state is not None
         now_ms = self.clock.now_ms()
         timeline_now = now_ms if old_now_ms is None else old_now_ms
-        promote(state, timeline_now)
+        await self.rooms.promote_playback(db, state, timeline_now)
         state.position_ms = position_at(state, timeline_now)
         if state.status == "playing":
             state.status = "paused" if state.position_ms < state.duration_ms else "ended"

@@ -10,6 +10,14 @@ from app.main import create_app
 
 MODEL_TYPES: tuple[type[wire.WireModel], ...] = (
     wire.Bootstrap,
+    wire.SignIn,
+    wire.SignUp,
+    wire.AccountPassword,
+    wire.AuthState,
+    wire.AuthResult,
+    wire.AccountHistory,
+    wire.DJRequest,
+    wire.DJResult,
     wire.CreateRoom,
     wire.CreateRoomResult,
     wire.PreviewInvite,
