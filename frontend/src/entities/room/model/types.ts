@@ -1,4 +1,6 @@
 import type { Track } from '@/entities/track/@x/room'
+import type { HTTPModels } from '@/shared/api'
+export type Battle = HTTPModels['Battle']
 export type Role = 'host' | 'listener'
 export type AudioState =
   'locked' | 'loading' | 'ready' | 'playing' | 'paused' | 'buffering' | 'error'
@@ -52,6 +54,7 @@ export interface Snapshot {
     shuffle: boolean
   }
   presenceSeq: number
+  battle?: Battle | null
 }
 export interface Membership {
   participantId: string

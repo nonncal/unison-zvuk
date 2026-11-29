@@ -20,11 +20,13 @@ import {
   Copy,
   Headphones,
   Link2,
+  Link as LinkIcon,
   LoaderCircle,
   LogOut,
   Music2,
   Radio,
   RefreshCw,
+  Swords,
   UploadCloud,
   X,
 } from 'lucide-react'
@@ -35,6 +37,8 @@ import { Dialog } from '@/shared/ui/Dialog'
 import { ModeNotice } from '@/shared/ui/ModeNotice'
 import { Library } from '@/features/select-track'
 import { Upload } from '@/features/upload-track'
+import { ImportSong } from '@/features/import-song'
+import { BattlePanel, StartBattle } from '@/features/karaoke-battle'
 import { gateway } from '@/entities/room'
 import { RoomParticipants } from '@/widgets/room-participants'
 import { useRoomPage } from '../model/use-room-page'
@@ -271,6 +275,7 @@ export function Room() {
                 roomId={roomId}
                 track={selected}
                 positionMs={position}
+                playing={displayStatus === 'playing'}
                 canEdit={canEdit}
                 onSeek={
                   canEdit && !controlsDisabled
@@ -278,6 +283,18 @@ export function Room() {
                     : undefined
                 }
                 onChanged={reloadTracks}
+              />
+            )}
+            {gateway.mode === 'api' && snapshot.battle && (
+              <BattlePanel
+                key={snapshot.battle.id}
+                snapshot={snapshot}
+                battle={snapshot.battle}
+                participantId={participantId}
+                positionMs={position}
+                playing={displayStatus === 'playing'}
+                canEdit={canEdit}
+                onSnapshot={received}
               />
             )}
             {canEdit && (
@@ -298,6 +315,27 @@ export function Room() {
                   <UploadCloud size={18} />
                   Загрузить файл
                 </button>
+                {gateway.mode === 'api' && (
+                  <button
+                    className="button button-secondary"
+                    disabled={controlsDisabled}
+                    onClick={() => setDialog('import')}
+                  >
+                    <LinkIcon size={18} />
+                    По ссылке или поиску
+                  </button>
+                )}
+                {gateway.mode === 'api' &&
+                  (!snapshot.battle || snapshot.battle.status === 'finished') && (
+                    <button
+                      className="button button-secondary"
+                      disabled={controlsDisabled}
+                      onClick={() => setDialog('battle')}
+                    >
+                      <Swords size={18} />
+                      Караоке-баттл
+                    </button>
+                  )}
               </div>
             )}
 
@@ -408,6 +446,29 @@ export function Room() {
       {dialog === 'upload' && (
         <Dialog title="Загрузить свою песню" onClose={() => setDialog(null)}>
           <Upload roomId={roomId} onDone={reloadTracks} />
+        </Dialog>
+      )}
+      {dialog === 'import' && (
+        <Dialog title="Песня по ссылке или поиску" onClose={() => setDialog(null)}>
+          <ImportSong roomId={roomId} onDone={() => reloadTracks()} />
+        </Dialog>
+      )}
+      {dialog === 'battle' && (
+        <Dialog title="Караоке-баттл" onClose={() => setDialog(null)}>
+          <StartBattle
+            snapshot={snapshot}
+            tracks={tracks}
+            selected={selected}
+            onStarted={(value, track) => {
+              received(value)
+              setDialog(null)
+              void command(
+                snapshot.playback.trackId === track.id
+                  ? { type: 'playback.seek', payload: { positionMs: 0 } }
+                  : { type: 'playback.select', payload: { trackId: track.id } },
+              )
+            }}
+          />
         </Dialog>
       )}
       {dialog === 'rotate' && (

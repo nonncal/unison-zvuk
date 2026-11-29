@@ -1,3 +1,5 @@
 export type { Track, Lyrics, LyricLine } from './model/types'
 export { useRoomTracksQuery } from './api/queries'
 export { lyricsApi } from './api/lyrics'
+export { songsApi, importFailure } from './api/songs'
+export type { SongSource, SongCandidate } from './api/songs'

@@ -29,3 +29,11 @@ export const httpWaitingList: ValidateFunction<unknown>
 export const httpAdmissionDecision: ValidateFunction<unknown>
 export const httpMyRooms: ValidateFunction<unknown>
 export const httpMemberAction: ValidateFunction<unknown>
+export const httpImportTrack: ValidateFunction<unknown>
+export const httpImportTrackResult: ValidateFunction<unknown>
+export const httpSongSearchResult: ValidateFunction<unknown>
+export const httpBattle: ValidateFunction<unknown>
+export const httpStartBattle: ValidateFunction<unknown>
+export const httpBattleTurnScore: ValidateFunction<unknown>
+export const httpBattleVote: ValidateFunction<unknown>
+export const httpBattleStage: ValidateFunction<unknown>

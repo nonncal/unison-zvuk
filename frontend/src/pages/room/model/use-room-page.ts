@@ -26,7 +26,17 @@ export function useRoomPage() {
   const { snapshot, participantId, connection, error } = useSelector(selectRoomState),
     audio = useSelector(selectAudioState)
   const [dialog, setDialog] = useState<
-      'library' | 'upload' | 'invite' | 'close' | 'rooms' | 'create' | 'settings' | 'rotate' | null
+      | 'library'
+      | 'upload'
+      | 'import'
+      | 'battle'
+      | 'invite'
+      | 'close'
+      | 'rooms'
+      | 'create'
+      | 'settings'
+      | 'rotate'
+      | null
     >(null),
     [busy, setBusy] = useState(false),
     [invite, setInvite] = useState(''),

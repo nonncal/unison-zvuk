@@ -1,5 +1,23 @@
 import { request, requestModel, type HTTPModels } from '@/shared/api'
 import { normalizeSnapshot } from './normalize-snapshot'
+const snapshotCall = async (path: string, method: string, body?: unknown) =>
+  normalizeSnapshot(
+    await requestModel('Snapshot', path, {
+      method,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+  )
+export const battleApi = {
+  start: (roomId: string, payload: HTTPModels['StartBattle']) =>
+    snapshotCall(`/rooms/${roomId}/battle`, 'POST', payload),
+  score: (roomId: string, payload: HTTPModels['BattleTurnScore']) =>
+    snapshotCall(`/rooms/${roomId}/battle/scores`, 'POST', payload),
+  vote: (roomId: string, singerId: string) =>
+    snapshotCall(`/rooms/${roomId}/battle/votes`, 'POST', { singerId }),
+  stage: (roomId: string, stage: HTTPModels['BattleStage']['stage']) =>
+    snapshotCall(`/rooms/${roomId}/battle/stage`, 'POST', { stage }),
+  cancel: (roomId: string) => request<void>(`/rooms/${roomId}/battle`, { method: 'DELETE' }),
+}
 export const roomApi = {
   async suggest(roomId: string, trackId: string) {
     return normalizeSnapshot(

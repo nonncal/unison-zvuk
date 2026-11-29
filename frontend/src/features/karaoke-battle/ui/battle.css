@@ -1,0 +1,152 @@
+.battle {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+  padding: 20px 24px;
+  border-radius: var(--r-sheet);
+  background: var(--raise);
+  border: 1.5px solid var(--friend);
+}
+.battle-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.battle-head h2 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  font-size: 18px;
+}
+.battle-now {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 600;
+  line-height: 1.1;
+}
+.battle-mine {
+  color: var(--friend);
+}
+.battle-winner {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.battle-turns {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+.battle-turns li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ground);
+  color: var(--muted);
+  font-size: 13px;
+}
+.battle-turns li.own {
+  color: var(--ink);
+}
+.battle-turns li.now {
+  background: var(--friend);
+  color: var(--on-accent);
+}
+.battle-turns b {
+  font-variant-numeric: tabular-nums;
+}
+.battle-mic {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+.battle-mic meter {
+  width: 140px;
+  height: 10px;
+}
+.battle-vote {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+.battle-vote .button {
+  flex-direction: column;
+  gap: 2px;
+  height: auto;
+  padding: 10px 14px;
+}
+.battle-vote small {
+  font-weight: 400;
+  opacity: 0.8;
+}
+.battle-board {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.battle-board li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'name total' 'detail total';
+  padding: 10px 14px;
+  border-radius: var(--r-field);
+  background: var(--ground);
+}
+.battle-board li.win {
+  outline: 1.5px solid var(--friend);
+}
+.battle-board strong {
+  grid-area: name;
+}
+.battle-board span {
+  grid-area: detail;
+  color: var(--muted);
+  font-size: 13px;
+}
+.battle-board b {
+  grid-area: total;
+  align-self: center;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.battle-rule {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.battle-start {
+  display: grid;
+  gap: 14px;
+}
+.battle-singers {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.battle-singers legend {
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+.battle-singers label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.battle-singers small {
+  margin-left: auto;
+  color: var(--muted);
+}
