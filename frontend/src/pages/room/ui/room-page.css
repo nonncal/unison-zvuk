@@ -320,6 +320,22 @@
   }
 }
 @media (max-width: 900px) {
+  .room-header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+  .room-title {
+    justify-self: center;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .invite-button span {
+    display: none;
+  }
+  .invite-button {
+    width: 44px;
+    padding: 0;
+  }
   .room-main {
     padding: 4px 16px 48px;
   }
@@ -359,24 +375,13 @@
 }
 @media (max-width: 600px) {
   .room-header {
-    grid-template-columns: auto 1fr auto;
     gap: 8px;
   }
   .room-title {
-    justify-self: center;
-    max-width: 100%;
-    min-width: 0;
     padding: 0 8px;
   }
   .brand span {
     display: none;
-  }
-  .invite-button span {
-    display: none;
-  }
-  .invite-button {
-    width: 44px;
-    padding: 0;
   }
   .music-stage {
     grid-template-columns: minmax(0, 1fr);

@@ -37,7 +37,12 @@
   font-size: 0.85rem;
 }
 
-@media (max-width: 680px) {
+@media (max-width: 900px) {
+  .room-header .profile-trigger {
+    min-width: 44px;
+    padding-inline: 0;
+  }
+
   .room-header .profile-label {
     display: none;
   }
