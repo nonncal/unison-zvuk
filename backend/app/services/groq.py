@@ -87,7 +87,15 @@ class Groq:
                     else:
                         if response.is_success:
                             return self.parse(response, output)
-                        if response.status_code != 429 and not response.is_server_error:
+                        # 400 json_validate_failed: the model broke the schema this time.
+                        schema_miss = response.status_code == 400 and (
+                            b"json_validate_failed" in response.content
+                        )
+                        if (
+                            response.status_code != 429
+                            and not response.is_server_error
+                            and not schema_miss
+                        ):
                             raise unavailable()
                         delay = retry_delay(response, delay)
                     if attempt < 2:

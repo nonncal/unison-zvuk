@@ -17,7 +17,7 @@ from app.domain.errors import DomainError
 from app.domain.playlist import contents
 from app.services.groq import Groq, bad_response
 from app.services.history import recent_history
-from app.services.music_library import LibraryTrack, lookup, normalize
+from app.services.music_library import LibraryTrack, lookup
 
 SYSTEM_PROMPT = (
     "Ты ИИ-диджей музыкальной комнаты Unison. Предложи, что послушать дальше. "
@@ -272,18 +272,8 @@ def validate_suggestions(
                 confirmed = library.get((item.artist, item.title))
                 if confirmed is None:
                     continue  # no music library knows this song: the model made it up
-                title = confirmed.title
-                # Keep the artist as written when the library only transliterates it.
-                artist = (
-                    item.artist
-                    if normalize(item.artist) == normalize(confirmed.artist)
-                    else confirmed.artist
-                )
-                item = item.model_copy(update={"title": title, "artist": artist})
-                assert item.title is not None and item.artist is not None
-                key = ("external", item.artist.casefold(), item.title.casefold())
-                if key in seen or identity(item.artist, item.title).casefold() in repeated:
-                    continue
+                # The library confirms the song and gives art. Names stay as the model wrote
+                # them: library titles carry "(Remastered 2020)", "(feat. …)" or live takes.
             seen.add(key)
             suggestions.append(
                 wire.DJExternalTrack(

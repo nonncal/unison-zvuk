@@ -266,7 +266,7 @@ def test_outside_songs_no_library_knows_are_dropped() -> None:
     assert len(result.suggestions) == 1
     kept = result.suggestions[0]
     assert kept.kind == "external"
-    # The artist stays as written when the library only transliterates it.
+    # Names stay as the model wrote them; the library adds the cover.
     assert (kept.artist, kept.title, kept.cover_url) == (
         "Мумий Тролль",
         "Медведица",
@@ -321,3 +321,35 @@ def test_more_than_five_confirmed_songs_are_trimmed() -> None:
         for i in range(8)
     }
     assert len(validate_suggestions(reply_with(*items), context, library).suggestions) == 5
+
+
+async def test_groq_retries_when_the_model_breaks_the_schema(config: Settings) -> None:
+    calls = 0
+    good = json.dumps(
+        {
+            "reply": "Вот",
+            "suggestions": [
+                {
+                    "kind": "external",
+                    "track_id": None,
+                    "title": "Кукушка",
+                    "artist": "Кино",
+                    "reason": "есть",
+                }
+            ],
+        }
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx.Response(400, json={"error": {"code": "json_validate_failed"}})
+        return httpx.Response(
+            200,
+            json={"choices": [{"finish_reason": "stop", "message": {"content": good}}]},
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        reply = await Groq(config, client).complete("s", "c", ModelReply)
+    assert calls == 2 and reply.suggestions[0].title == "Кукушка"
