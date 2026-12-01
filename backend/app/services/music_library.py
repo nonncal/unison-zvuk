@@ -16,7 +16,8 @@ import httpx
 USER_AGENT = "Unison/0.1 (listen-together web app)"
 DEEZER = "https://api.deezer.com/search"
 ITUNES = "https://itunes.apple.com/search"
-TIMEOUT = 5
+# Per request, all phases together; a lookup makes at most four requests.
+TIMEOUT = httpx.Timeout(3.0, connect=2.0)
 
 CYRILLIC = dict(
     zip(
@@ -61,26 +62,42 @@ def matches(artist: str, title: str, found_artist: str, found_title: str) -> boo
     return similar(title, found_title) >= 0.8 and similar(artist, found_artist) >= 0.7
 
 
+def as_dict(value: object) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def as_text(value: object) -> str | None:
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def items_of(response: httpx.Response, key: str) -> list[dict[str, Any]]:
+    """Result items, or nothing for any unexpected body: libraries are outside our control."""
+    if response.status_code != 200:
+        return []
+    try:
+        body = response.json()
+    except ValueError:
+        return []
+    items = as_dict(body).get(key)
+    return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
+
+
 def deezer(client: httpx.Client, artist: str, title: str) -> list[LibraryTrack]:
     query = f'artist:"{artist}" track:"{title}"'
-    response = client.get(DEEZER, params={"q": query, "limit": 5})
-    items = response.json().get("data") or [] if response.status_code == 200 else []
+    items = items_of(client.get(DEEZER, params={"q": query, "limit": 5}), "data")
     if not items:
-        response = client.get(DEEZER, params={"q": f"{artist} {title}", "limit": 5})
-        items = response.json().get("data") or [] if response.status_code == 200 else []
+        items = items_of(client.get(DEEZER, params={"q": f"{artist} {title}", "limit": 5}), "data")
     found = []
     for item in items:
-        if not isinstance(item, dict):
-            continue
-        album: dict[str, Any] = item.get("album") or {}
+        album = as_dict(item.get("album"))
         duration = item.get("duration")
         found.append(
             LibraryTrack(
-                title=str(item.get("title") or ""),
-                artist=str((item.get("artist") or {}).get("name") or ""),
-                album=album.get("title"),
+                title=as_text(item.get("title")) or "",
+                artist=as_text(as_dict(item.get("artist")).get("name")) or "",
+                album=as_text(album.get("title")),
                 duration_ms=int(duration) * 1000 if isinstance(duration, int) else None,
-                cover_url=album.get("cover_xl") or album.get("cover_big"),
+                cover_url=as_text(album.get("cover_xl")) or as_text(album.get("cover_big")),
                 source="deezer",
             )
         )
@@ -88,23 +105,18 @@ def deezer(client: httpx.Client, artist: str, title: str) -> list[LibraryTrack]:
 
 
 def itunes(client: httpx.Client, artist: str, title: str) -> list[LibraryTrack]:
-    response = client.get(
-        ITUNES, params={"term": f"{artist} {title}", "entity": "song", "limit": 5}
-    )
-    items = response.json().get("results") or [] if response.status_code == 200 else []
+    params: dict[str, str | int] = {"term": f"{artist} {title}", "entity": "song", "limit": 5}
     found = []
-    for item in items:
-        if not isinstance(item, dict):
-            continue
-        art = item.get("artworkUrl100")
+    for item in items_of(client.get(ITUNES, params=params), "results"):
+        art = as_text(item.get("artworkUrl100"))
         duration = item.get("trackTimeMillis")
         found.append(
             LibraryTrack(
-                title=str(item.get("trackName") or ""),
-                artist=str(item.get("artistName") or ""),
-                album=item.get("collectionName"),
+                title=as_text(item.get("trackName")) or "",
+                artist=as_text(item.get("artistName")) or "",
+                album=as_text(item.get("collectionName")),
                 duration_ms=duration if isinstance(duration, int) else None,
-                cover_url=art.replace("100x100bb", "600x600bb") if isinstance(art, str) else None,
+                cover_url=art.replace("100x100bb", "600x600bb") if art else None,
                 source="itunes",
             )
         )
@@ -124,7 +136,7 @@ def lookup(artist: str, title: str, client: httpx.Client | None = None) -> Libra
             for _ in range(2):  # one retry: public APIs drop the odd request
                 try:
                     found = search(http, artist, title)
-                except (httpx.HTTPError, ValueError):
+                except Exception:  # noqa: BLE001 - an outside API must never break us
                     continue
                 for item in found:
                     if matches(artist, title, item.artist, item.title):

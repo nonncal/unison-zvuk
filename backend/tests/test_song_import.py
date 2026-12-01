@@ -328,3 +328,39 @@ def test_import_cover_prefers_library_art_then_a_square_thumbnail(
     assert cover is not None
     with Image.open(BytesIO(cover)) as image:
         assert image.width == image.height  # the 16:9 thumbnail was cropped square
+
+
+def test_a_failing_cover_lookup_never_fails_the_import(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from uuid import uuid4
+
+    from app.workers import song_import as worker
+
+    finished: list[object] = []
+    audio = tmp_path / "audio.m4a"
+    audio.write_bytes(b"x")
+    song = song_import.FetchedSong(audio, "audio/mp4", "T", "A", 1000, None)
+
+    async def pending(upload_id: Any) -> str:
+        return "key"
+
+    async def finish(upload_id: Any, song: Any, data: bytes, lyrics: Any, cover: Any) -> None:
+        finished.append(cover)
+
+    def broken(song: Any) -> None:
+        raise AttributeError("odd library body")
+
+    monkeypatch.setattr(worker, "pending_key", pending)
+    monkeypatch.setattr(worker, "finish", finish)
+    monkeypatch.setattr(worker, "target", lambda query, kind: query)
+    monkeypatch.setattr(worker, "fetch", lambda *args, **kwargs: song)
+    monkeypatch.setattr(worker, "find_lyrics", lambda *args: None)
+    monkeypatch.setattr(worker, "find_cover", broken)
+    monkeypatch.setattr(
+        worker,
+        "load_settings",
+        lambda: SimpleNamespace(upload_max_bytes=100, audio_max_duration_ms=900_000),
+    )
+    worker.import_song(None, str(uuid4()), "q")
+    assert finished == [None]

@@ -3,6 +3,7 @@ import json
 import random
 import re
 from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from typing import Annotated, Literal, Self
 from uuid import UUID
@@ -319,12 +320,17 @@ def validate_suggestions(
     return wire.DJResult(reply=metadata_text(reply.reply, 400), suggestions=suggestions[:5])
 
 
+# Own small pool: a slow library must not starve S3 and cover work on the default one.
+LOOKUPS = ThreadPoolExecutor(max_workers=8, thread_name_prefix="dj-lookup")
+
+
 async def confirm(
     candidates: Sequence[tuple[str, str]], budget: float = 10
 ) -> dict[tuple[str, str], LibraryTrack | None]:
     """Look every outside suggestion up in the music libraries, in parallel."""
     unique = list(dict.fromkeys(candidates))
-    tasks = [asyncio.create_task(asyncio.to_thread(lookup, a, t)) for a, t in unique]
+    loop = asyncio.get_running_loop()
+    tasks = [asyncio.ensure_future(loop.run_in_executor(LOOKUPS, lookup, a, t)) for a, t in unique]
     done, pending = await asyncio.wait(tasks, timeout=budget) if tasks else (set(), set())
     for task in pending:
         task.cancel()  # too slow counts as unconfirmed
@@ -340,16 +346,18 @@ async def suggest(groq: Groq, context: Context) -> wire.DJResult:
         json.dumps(asdict(context), ensure_ascii=False, separators=(",", ":")),
         ModelReply,
     )
+    repeated = {item.casefold() for item in [*context.already_suggested, *context.queue]}
     outside = [
-        (item.artist, clean_title(item.artist, item.title))
+        (item.artist, title)
         for item in result.suggestions
-        if item.kind == "external" and item.artist and item.title
-    ]
+        if item.kind == "external" and item.artist and item.title and context.source != "room"
+        for title in [clean_title(item.artist, item.title)]
+        if identity(item.artist, title).casefold() not in repeated
+    ][:8]
+    # Outside songs are looked up under the cleaned title validate_suggestions uses.
     library = await confirm(outside)
-    # Room tracks need no lookup; outside songs are looked up under their cleaned title.
-    keyed = {(artist, title): found for (artist, title), found in library.items()}
     try:
-        checked = validate_suggestions(result, context, keyed)
+        checked = validate_suggestions(result, context, library)
     except DomainError as error:
         if error.code == "DJ_BAD_RESPONSE" and outside:
             raise DomainError(

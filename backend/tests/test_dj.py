@@ -353,3 +353,45 @@ async def test_groq_retries_when_the_model_breaks_the_schema(config: Settings) -
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         reply = await Groq(config, client).complete("s", "c", ModelReply)
     assert calls == 2 and reply.suggestions[0].title == "Кукушка"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        [1, 2],
+        {"data": "x"},
+        {"data": [{"title": "Кукушка", "artist": "Кино", "album": "x"}]},
+        {"data": [{"title": 5, "artist": {"name": ["Кино"]}, "album": {"cover_xl": 5}}]},
+        {"results": [{"trackName": None, "artworkUrl100": 7}]},
+    ],
+)
+def test_odd_library_bodies_never_raise(body: object) -> None:
+    from app.services.music_library import lookup
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=body)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        assert lookup("Кино", "Кукушка", client) is None
+
+
+def test_library_cover_must_be_text() -> None:
+    from app.services.music_library import lookup
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "title": "Кукушка",
+                        "artist": {"name": "Кино"},
+                        "album": {"cover_xl": 5, "cover_big": "https://cdn/c.jpg"},
+                    }
+                ]
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        found = lookup("Кино", "Кукушка", client)
+    assert found is not None and found.cover_url == "https://cdn/c.jpg"

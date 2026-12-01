@@ -197,7 +197,10 @@ def import_song(task: Task, upload_id: str, query: str, source: str = "youtube")
             )
             data = song.path.read_bytes()
         lyrics = find_lyrics(song.artist, song.title, song.duration_ms)
-        cover = find_cover(song)
+        try:
+            cover = find_cover(song)
+        except Exception:  # noqa: BLE001 - a cover is optional, never worth the import
+            cover = None
         asyncio.run(finish(parsed, song, data, lyrics, cover))
     except ImportFailed as error:
         asyncio.run(fail(parsed, error.code))
