@@ -1,4 +1,5 @@
 import json
+import random
 import re
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
@@ -259,6 +260,28 @@ def validate_suggestions(reply: ModelReply, context: Context) -> wire.DJResult:
                 wire.DJExternalTrack(
                     kind="external", title=item.title, artist=item.artist, reason=reason
                 )
+            )
+    if not suggestions and context.source != "youtube" and context.source != "soundcloud":
+        # The model offered nothing usable from the library: pick fresh room tracks ourselves.
+        fresh = [
+            track
+            for track in context.catalog
+            if identity(track.artist, track.title).casefold() not in repeated
+            and (context.current is None or track.track_id != context.current.track_id)
+        ]
+        suggestions = [
+            wire.DJRoomTrack(
+                kind="roomTrack",
+                track_id=UUID(track.track_id),
+                title=track.title,
+                artist=track.artist,
+                reason="Ещё не звучало в комнате",
+            )
+            for track in random.sample(fresh, min(3, len(fresh)))
+        ]
+        if suggestions:
+            return wire.DJResult(
+                reply="Вот что ещё есть в подборке комнаты.", suggestions=suggestions
             )
     if not suggestions:
         raise bad_response()

@@ -203,3 +203,20 @@ def test_artist_repeated_in_title_is_removed() -> None:
     assert validate_suggestions(reply_with(item), context).suggestions[0].title == (
         "До скорой встречи"
     )
+
+
+def test_room_source_falls_back_to_fresh_library_tracks() -> None:
+    played = dbm.Track(id=uuid4(), title="Старая", artist="Группа", duration_ms=1000)
+    fresh = dbm.Track(id=uuid4(), title="Новая", artist="Группа", duration_ms=1000)
+    context = build_context(
+        dbm.Room(), None, [played, fresh], [], [], "", {}, "room", ["Группа — Старая"]
+    )
+    outside = {
+        "kind": "external",
+        "track_id": None,
+        "title": "Чужая",
+        "artist": "Кто-то",
+        "reason": "не из подборки",
+    }
+    result = validate_suggestions(reply_with(outside), context)
+    assert [item.title for item in result.suggestions] == ["Новая"]
