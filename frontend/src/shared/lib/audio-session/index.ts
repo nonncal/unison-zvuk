@@ -86,6 +86,7 @@ interface NowPlaying {
   title: string
   artist?: string | null
   coverUrl?: string | null
+  hasCover?: boolean
 }
 
 /** Lock screen and Control Center show the song, like a music app. */
@@ -97,10 +98,17 @@ export function showNowPlaying(track: NowPlaying | null, playing: boolean) {
           title: track.title,
           artist: track.artist ?? '',
           album: 'Unison',
-          artwork: track.coverUrl ? [{ src: track.coverUrl, sizes: '512x512' }] : [],
+          // Tracks without art get an SVG placeholder, which the lock screen cannot show.
+          artwork: track.coverUrl && track.hasCover ? [{ src: track.coverUrl }] : [],
         })
       : null
     navigator.mediaSession.playbackState = track ? (playing ? 'playing' : 'paused') : 'none'
+    // The silent loop (older iOS) must not keep the page a "now playing" app when idle,
+    // and lock screen buttons must not toggle it instead of the room's music.
+    if (keepAlive) {
+      if (track && playing) void keepAlive.play()?.catch(() => undefined)
+      else keepAlive.pause()
+    }
   } catch {
     // Optional platform integration.
   }

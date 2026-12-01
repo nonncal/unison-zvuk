@@ -177,12 +177,13 @@ async def unrate(request: Request, db: Database, room_id: UUID, track_id: UUID) 
     room = await service.rooms.room(db, room_id)
     actor = await service.rooms.member(db, room, session.id)
     service.rooms.active(room)
-    await db.execute(
+    removed = await db.execute(
         delete(dbm.TrackRating).where(
             dbm.TrackRating.room_id == room_id,
             dbm.TrackRating.track_id == track_id,
             dbm.TrackRating.participant_id == actor.id,
         )
     )
-    await publish(db, room_id, actor.id, track_id)
+    if getattr(removed, "rowcount", 0):  # Nothing to announce for a track never rated here.
+        await publish(db, room_id, actor.id, track_id)
     return Response(status_code=204)

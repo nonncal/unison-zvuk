@@ -61,6 +61,8 @@ export function useRoomPage() {
             coverUrl: selected.coverUrl
               ? `${apiOrigin}/api/v1/rooms/${roomId}/${selected.coverUrl}`
               : null,
+            // Version 0 means no uploaded art: the endpoint serves an SVG placeholder.
+            hasCover: !!selected.coverUrl && !/[?&]v=0$/.test(selected.coverUrl),
           }
         : null,
       playing,

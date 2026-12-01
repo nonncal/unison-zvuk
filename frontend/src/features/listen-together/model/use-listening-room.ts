@@ -50,7 +50,9 @@ export function useListeningRoom(roomId: string, retry: number) {
         if (cancelled) return
         dispatch(roomActions.membership(membership.participantId))
         dispatch(roomActions.received(membership.snapshot))
-        if (appMode === 'api') {
+        // Chat and ratings arrive live only while connected: reload them on every (re)connect.
+        const loadEngagement = () => {
+          if (appMode !== 'api' || cancelled) return
           roomApi
             .messages(roomId)
             .then((history) => !cancelled && dispatch(roomActions.chatLoaded(history.items)))
@@ -60,11 +62,17 @@ export function useListeningRoom(roomId: string, retry: number) {
             .then((list) => !cancelled && dispatch(roomActions.ratingsLoaded(list.items)))
             .catch(() => undefined)
         }
+        loadEngagement()
+        let wasConnected = true
         transport.current = gateway.connect(
           roomId,
           membership.participantId,
           (value) => dispatch(roomActions.received(value)),
-          (value) => dispatch(roomActions.connection(value)),
+          (value) => {
+            dispatch(roomActions.connection(value))
+            if (value === 'connected' && !wasConnected) loadEngagement()
+            wasConnected = value === 'connected'
+          },
           (value) => dispatch(roomActions.error(value)),
           (reaction) => dispatch(roomActions.reaction(reaction)),
           () => {

@@ -49,7 +49,9 @@ import { RoomParticipants } from '@/widgets/room-participants'
 import { useRoomPage } from '../model/use-room-page'
 export function Room() {
   const [panel, setPanel] = useState<'queue' | 'people' | 'chat'>('queue'),
-    [seenChat, setSeenChat] = useState(0)
+    // Read up to this time, per room: the chat keeps only the last 100 messages, so a count
+    // of messages would stop growing.
+    [seenChat, setSeenChat] = useState<{ room: string; at: number }>({ room: '', at: 0 })
   const {
     roomId,
     snapshot,
@@ -94,10 +96,15 @@ export function Room() {
   const dispatch = useDispatch(),
     { reactions, chat, ratings } = useSelector(selectRoomState),
     selectPanel = (next: typeof panel) => {
-      if (panel === 'chat' || next === 'chat') setSeenChat(chat.length)
+      if (panel === 'chat' || next === 'chat')
+        setSeenChat({ room: roomId, at: chat.at(-1)?.createdAt ?? 0 })
       setPanel(next)
     },
-    unreadChat = panel === 'chat' ? 0 : Math.max(0, chat.length - seenChat)
+    seenAt = seenChat.room === roomId ? seenChat.at : 0,
+    unreadChat =
+      panel === 'chat'
+        ? 0
+        : chat.filter((m) => m.createdAt > seenAt && m.participantId !== participantId).length
   const received = (value: NonNullable<typeof snapshot>) => dispatch(roomActions.received(value))
   if (!snapshot || snapshot.room.id !== roomId)
     return (

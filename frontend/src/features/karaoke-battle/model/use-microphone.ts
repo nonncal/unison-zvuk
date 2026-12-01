@@ -52,6 +52,7 @@ export function useMicrophone() {
       }
       setState('on')
     } catch {
+      if (started !== generation.current) return // A newer start owns the session and state.
       endRecordingSession()
       setState('denied')
     }
