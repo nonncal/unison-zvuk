@@ -189,3 +189,17 @@ def test_songs_already_suggested_are_not_repeated() -> None:
     result = validate_suggestions(reply_with(again, fresh), context)
     assert [s.title for s in result.suggestions] == ["Звезда"]
     assert context.already_suggested == ["кино — Кукушка"]
+
+
+def test_artist_repeated_in_title_is_removed() -> None:
+    context = build_context(dbm.Room(), None, [], [], [], "", {}, "youtube")
+    item = {
+        "kind": "external",
+        "track_id": None,
+        "title": "Звери – До скорой встречи",
+        "artist": "Звери",
+        "reason": "бодро",
+    }
+    assert validate_suggestions(reply_with(item), context).suggestions[0].title == (
+        "До скорой встречи"
+    )

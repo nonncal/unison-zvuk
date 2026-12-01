@@ -199,6 +199,15 @@ class ModelReply(BaseModel):
     suggestions: Annotated[list[ModelSuggestion], Field(min_length=1, max_length=5)]
 
 
+def clean_title(artist: str, title: str) -> str:
+    """Models sometimes repeat the artist inside the title: "Кино – Кино – Звезда"."""
+    for dash in (" — ", " – ", " - "):
+        prefix = artist.strip() + dash
+        while title.casefold().startswith(prefix.casefold()):
+            title = title[len(prefix) :].strip()
+    return title or artist
+
+
 def identity(artist: str, title: str) -> str:
     return f"{artist} — {title}"
 
@@ -234,6 +243,9 @@ def validate_suggestions(reply: ModelReply, context: Context) -> wire.DJResult:
             assert item.title is not None and item.artist is not None
             if context.source == "room":
                 continue
+            title = clean_title(item.artist, item.title)
+            item = item.model_copy(update={"title": title})
+            assert item.title is not None and item.artist is not None
             key = ("external", item.artist.casefold(), item.title.casefold())
             if (
                 key in seen
