@@ -220,3 +220,19 @@ def test_room_source_falls_back_to_fresh_library_tracks() -> None:
     }
     result = validate_suggestions(reply_with(outside), context)
     assert [item.title for item in result.suggestions] == ["Новая"]
+
+
+def test_room_source_says_when_the_whole_library_is_queued() -> None:
+    track = dbm.Track(id=uuid4(), title="Песня", artist="Группа", duration_ms=1000)
+    room = dbm.Room(playlist={"trackIds": [str(track.id)]})
+    context = build_context(room, None, [track], [], [], "", {}, "room")
+    outside = {
+        "kind": "external",
+        "track_id": None,
+        "title": "Чужая",
+        "artist": "Кто-то",
+        "reason": "не из подборки",
+    }
+    with pytest.raises(DomainError) as error:
+        validate_suggestions(reply_with(outside), context)
+    assert error.value.code == "DJ_LIBRARY_EXHAUSTED"

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.contracts import models as wire
 from app.db import models as dbm
+from app.domain.errors import DomainError
 from app.domain.playlist import contents
 from app.services.groq import Groq, bad_response
 from app.services.history import recent_history
@@ -282,6 +283,13 @@ def validate_suggestions(reply: ModelReply, context: Context) -> wire.DJResult:
         if suggestions:
             return wire.DJResult(
                 reply="Вот что ещё есть в подборке комнаты.", suggestions=suggestions
+            )
+        if context.source == "room":
+            raise DomainError(
+                "DJ_LIBRARY_EXHAUSTED",
+                "Все песни из подборки комнаты уже в очереди или звучали. Добавьте свои "
+                "песни или выберите источник YouTube, SoundCloud или «Всё сразу».",
+                409,
             )
     if not suggestions:
         raise bad_response()
