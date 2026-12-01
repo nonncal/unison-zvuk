@@ -22,4 +22,5 @@ echo "Deploying $(git rev-parse --short HEAD): $(git log -1 --format=%s)"
 "${COMPOSE[@]}" config --quiet
 "${COMPOSE[@]}" up --build -d --wait
 ORIGIN="$(grep -E '^APP_ORIGIN=' "$RUNTIME/compose.env" | cut -d= -f2- | tr -d "'\"")"
-curl --fail --silent --show-error "$ORIGIN/health/ready" && echo
+# A reverse proxy may need a few seconds to route to the new containers.
+curl --fail --silent --show-error --retry 12 --retry-delay 5 --retry-all-errors "$ORIGIN/health/ready" && echo
