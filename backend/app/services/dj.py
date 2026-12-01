@@ -2,7 +2,7 @@ import asyncio
 import json
 import random
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Annotated, Literal, Self
 from uuid import UUID
@@ -223,7 +223,7 @@ def identity(artist: str, title: str) -> str:
 def validate_suggestions(
     reply: ModelReply,
     context: Context,
-    library: dict[tuple[str, str], LibraryTrack | None] | None = None,
+    library: Mapping[tuple[str, str], LibraryTrack | None] | None = None,
 ) -> wire.DJResult:
     """Keep known room tracks and, when `library` is given, only confirmed outside songs."""
     catalog = {track.track_id: track for track in context.catalog}
@@ -325,7 +325,8 @@ def validate_suggestions(
             )
     if not suggestions:
         raise bad_response()
-    return wire.DJResult(reply=metadata_text(reply.reply, 400), suggestions=suggestions)
+    # The model may offer up to eight candidates; the room sees at most five.
+    return wire.DJResult(reply=metadata_text(reply.reply, 400), suggestions=suggestions[:5])
 
 
 async def confirm(
@@ -368,4 +369,4 @@ async def suggest(groq: Groq, context: Context) -> wire.DJResult:
                 503,
             ) from None
         raise
-    return checked.model_copy(update={"suggestions": checked.suggestions[:5]})
+    return checked

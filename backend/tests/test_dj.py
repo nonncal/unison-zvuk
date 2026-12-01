@@ -298,3 +298,26 @@ def test_names_compare_across_alphabets() -> None:
     assert matches("Мумий Тролль", "Медведица", "Mumiy Troll", "Медведица")
     assert matches("Звери", "До скорой встречи", "Звери", "До скорой встречи!")
     assert not matches("Томас Лоу", "Adagio in G minor", "Tomaso Albinoni", "Adagio in G Minor")
+
+
+def test_more_than_five_confirmed_songs_are_trimmed() -> None:
+    from app.services.music_library import LibraryTrack
+
+    context = build_context(dbm.Room(), None, [], [], [], "", {}, "soundcloud")
+    items = [
+        {
+            "kind": "external",
+            "track_id": None,
+            "title": f"Песня {i}",
+            "artist": f"Группа {i}",
+            "reason": "есть",
+        }
+        for i in range(8)
+    ]
+    library = {
+        (f"Группа {i}", f"Песня {i}"): LibraryTrack(
+            f"Песня {i}", f"Группа {i}", None, None, None, "deezer"
+        )
+        for i in range(8)
+    }
+    assert len(validate_suggestions(reply_with(*items), context, library).suggestions) == 5
