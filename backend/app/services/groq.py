@@ -60,6 +60,8 @@ class Groq:
                 {"role": "user", "content": context},
             ],
             "reasoning_effort": "low",
+            # Some variety between requests; repeats are also excluded by room memory.
+            "temperature": 0.9,
             "max_completion_tokens": 850,
             "response_format": {
                 "type": "json_schema",

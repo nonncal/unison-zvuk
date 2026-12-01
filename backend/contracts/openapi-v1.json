@@ -14249,6 +14249,17 @@
             "maxLength": 500,
             "title": "Message",
             "default": ""
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "mix",
+              "room",
+              "youtube",
+              "soundcloud"
+            ],
+            "title": "Source",
+            "default": "mix"
           }
         },
         "additionalProperties": false,

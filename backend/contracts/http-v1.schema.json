@@ -228,6 +228,17 @@
           "maxLength": 500,
           "title": "Message",
           "type": "string"
+        },
+        "source": {
+          "default": "mix",
+          "enum": [
+            "mix",
+            "room",
+            "youtube",
+            "soundcloud"
+          ],
+          "title": "Source",
+          "type": "string"
         }
       },
       "title": "DJRequest",

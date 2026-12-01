@@ -67,3 +67,35 @@
 .dj-suggestions li p {
   margin: 0;
 }
+
+.dj-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--r-field);
+  background: var(--raise);
+  width: fit-content;
+  max-width: 100%;
+}
+.dj-source legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.dj-source button {
+  padding: 6px 12px;
+  border-radius: calc(var(--r-field) - 4px);
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 14px;
+}
+.dj-source button[aria-pressed='true'] {
+  background: var(--float);
+  color: var(--ink);
+}

@@ -1,5 +1,5 @@
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from uuid import uuid4
 
 import httpx
@@ -62,7 +62,8 @@ def test_context_contains_only_bounded_music_metadata() -> None:
     assert context.current is not None and context.current.duration_ms == 180_000
     assert "ada@example.com" not in context.current.title and len(context.current.title) == 80
     assert "lyrics" not in repr(context) and "Эта строка" not in repr(context)
-    assert context.queue == [str(track.id)] and context.recent == [context.current]
+    assert context.queue == [f"Исполнитель — {context.current.title}"]
+    assert context.recent == [context.current]
     assert "https://" not in context.message and len(context.message) == 500
     assert context.listening_history[0].title == "Недавно слушали"
     assert context.reactions == {"❤️": 2}
@@ -136,3 +137,55 @@ async def test_groq_absent_key_never_calls_network(settings: Settings) -> None:
     async with httpx.AsyncClient(transport=httpx.MockTransport(provider)) as client:
         with pytest.raises(DomainError, match="DJ_UNAVAILABLE"):
             await Groq(settings, client).complete("system", "{}", ModelReply)
+
+
+def reply_with(*items: Mapping[str, object]) -> ModelReply:
+    return ModelReply.model_validate({"reply": "Вот что дальше", "suggestions": list(items)})
+
+
+def test_source_limits_where_songs_come_from() -> None:
+    track = dbm.Track(id=uuid4(), title="Песня", artist="Группа", duration_ms=1000)
+    room_item = {
+        "kind": "roomTrack",
+        "track_id": str(track.id),
+        "title": None,
+        "artist": None,
+        "reason": "в комнате",
+    }
+    web_item = {
+        "kind": "external",
+        "track_id": None,
+        "title": "Кукушка",
+        "artist": "Кино",
+        "reason": "из сети",
+    }
+    only_room = build_context(dbm.Room(), None, [track], [], [], "", {}, "room")
+    assert [
+        s.kind for s in validate_suggestions(reply_with(room_item, web_item), only_room).suggestions
+    ] == ["roomTrack"]
+    web = build_context(dbm.Room(), None, [track], [], [], "", {}, "youtube")
+    assert web.catalog == []
+    assert [
+        s.kind for s in validate_suggestions(reply_with(room_item, web_item), web).suggestions
+    ] == ["external"]
+
+
+def test_songs_already_suggested_are_not_repeated() -> None:
+    context = build_context(dbm.Room(), None, [], [], [], "", {}, "mix", ["кино — Кукушка"])
+    fresh = {
+        "kind": "external",
+        "track_id": None,
+        "title": "Звезда",
+        "artist": "Кино",
+        "reason": "новое",
+    }
+    again = {
+        "kind": "external",
+        "track_id": None,
+        "title": "Кукушка",
+        "artist": "Кино",
+        "reason": "повтор",
+    }
+    result = validate_suggestions(reply_with(again, fresh), context)
+    assert [s.title for s in result.suggestions] == ["Звезда"]
+    assert context.already_suggested == ["кино — Кукушка"]

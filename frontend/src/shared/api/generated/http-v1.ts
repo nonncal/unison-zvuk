@@ -64,6 +64,7 @@ export type Artist = string;
 export type Playedat = number;
 export type Items = ListeningEntry[];
 export type Message = string;
+export type Source = "mix" | "room" | "youtube" | "soundcloud";
 export type Reply = string;
 /**
  * @minItems 1
@@ -446,7 +447,7 @@ export type Sourceuri = string | null;
 export type Licenseid = string | null;
 export type Licenseuri = string | null;
 export type Kind2 = "synced" | "plain";
-export type Source = "lrc" | "text" | "embedded" | "lrclib";
+export type Source1 = "lrc" | "text" | "embedded" | "lrclib";
 export type Lines = LyricLine[] | null;
 export type T = number;
 export type Text = string;
@@ -487,7 +488,7 @@ export type Role2 = "host" | "listener";
 export type Items3 = MyRoom[];
 export type Action1 = "transfer" | "remove";
 export type Query = string;
-export type Source1 = "youtube" | "soundcloud";
+export type Source2 = "youtube" | "soundcloud";
 export type Trackid9 = string;
 export type Status8 = "uploading";
 export type Title8 = string;
@@ -547,6 +548,7 @@ export interface ListeningEntry {
 }
 export interface DJRequest {
   message?: Message;
+  source?: Source;
 }
 export interface DJResult {
   reply: Reply;
@@ -736,7 +738,7 @@ export interface Track {
 }
 export interface Lyrics {
   kind: Kind2;
-  source: Source;
+  source: Source1;
   lines?: Lines;
   text?: Text1;
 }
@@ -821,7 +823,7 @@ export interface MemberAction {
  */
 export interface ImportTrack {
   query: Query;
-  source?: Source1;
+  source?: Source2;
 }
 export interface ImportTrackResult {
   trackId: Trackid9;

@@ -4,9 +4,16 @@ import { roomApi, type Snapshot } from '@/entities/room'
 import { songsApi } from '@/entities/track'
 import { requestModel } from '@/shared/api'
 import { errorMessage } from '@/shared/lib/errors'
-import { useAskDjMutation } from '../api/dj'
+import { useAskDjMutation, type DJSource } from '../api/dj'
 import { DJSuggestions, DJStatus } from './DJSuggestions'
 import './dj.css'
+
+const sources: [DJSource, string][] = [
+  ['mix', 'Всё сразу'],
+  ['room', 'Подборка комнаты'],
+  ['youtube', 'YouTube'],
+  ['soundcloud', 'SoundCloud'],
+]
 
 export function AIDJ({
   snapshot,
@@ -25,6 +32,7 @@ export function AIDJ({
 }) {
   const field = useId()
   const [message, setMessage] = useState('')
+  const [source, setSource] = useState<DJSource>('mix')
   const [action, setAction] = useState<{ busy: boolean; text: string; error?: boolean }>({
     busy: false,
     text: '',
@@ -68,7 +76,7 @@ export function AIDJ({
         const track = await songsApi.import(
           roomId,
           query,
-          'youtube',
+          source === 'soundcloud' ? 'soundcloud' : 'youtube',
           controller.signal,
           (stage) => {
             const text = stage === 'processing' ? 'Обрабатываем аудио…' : 'Загружаем песню…'
@@ -109,7 +117,7 @@ export function AIDJ({
           onSubmit={(event) => {
             event.preventDefault()
             setAction({ busy: false, text: '' })
-            void ask({ roomId, message: message.trim() })
+            void ask({ roomId, message: message.trim(), source })
           }}
         >
           <label htmlFor={field}>Что хочется послушать?</label>
@@ -121,6 +129,19 @@ export function AIDJ({
             onChange={(event) => setMessage(event.target.value)}
             placeholder="Что-нибудь спокойное под вечер"
           />
+          <fieldset className="dj-source">
+            <legend>Откуда брать песни</legend>
+            {sources.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={source === value}
+                onClick={() => setSource(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </fieldset>
           <button
             className="button button-secondary"
             disabled={!connected || result.isLoading || action.busy}

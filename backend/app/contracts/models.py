@@ -118,8 +118,14 @@ class AccountHistory(WireModel):
     items: list[ListeningEntry]
 
 
+DJSource = Literal["mix", "room", "youtube", "soundcloud"]
+
+
 class DJRequest(InputModel):
     message: Annotated[StrictStr, Field(max_length=500)] = ""
+    # Where suggestions come from: the room's own library, songs to pull from YouTube or
+    # SoundCloud, or both.
+    source: DJSource = "mix"
 
     @field_validator("message")
     @classmethod

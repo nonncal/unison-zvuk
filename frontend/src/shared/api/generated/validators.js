@@ -9713,7 +9713,7 @@ return errors === 0;
 validate309.evaluated = {"props":true,"dynamicProps":false,"dynamicItems":false};
 
 export const httpDJRequest = validate311;
-const schema84 = {"additionalProperties":false,"properties":{"message":{"default":"","maxLength":500,"title":"Message","type":"string"}},"title":"DJRequest","type":"object"};
+const schema84 = {"additionalProperties":false,"properties":{"message":{"default":"","maxLength":500,"title":"Message","type":"string"},"source":{"default":"mix","enum":["mix","room","youtube","soundcloud"],"title":"Source","type":"string"}},"title":"DJRequest","type":"object"};
 
 function validate311(data, {instancePath="", parentData, parentDataProperty, rootData=data, dynamicAnchors={}}={}){
 let vErrors = null;
@@ -9729,7 +9729,7 @@ if(errors === 0){
 if(data && typeof data == "object" && !Array.isArray(data)){
 const _errs1 = errors;
 for(const key0 in data){
-if(!(key0 === "message")){
+if(!((key0 === "message") || (key0 === "source"))){
 validate311.errors = [{instancePath,schemaPath:"#/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key0},message:"must NOT have additional properties"}];
 return false;
 break;
@@ -9750,6 +9750,28 @@ else {
 validate311.errors = [{instancePath:instancePath+"/message",schemaPath:"#/properties/message/type",keyword:"type",params:{type: "string"},message:"must be string"}];
 return false;
 }
+}
+var valid0 = _errs2 === errors;
+}
+else {
+var valid0 = true;
+}
+if(valid0){
+if(data.source !== undefined){
+let data1 = data.source;
+const _errs4 = errors;
+if(typeof data1 !== "string"){
+validate311.errors = [{instancePath:instancePath+"/source",schemaPath:"#/properties/source/type",keyword:"type",params:{type: "string"},message:"must be string"}];
+return false;
+}
+if(!((((data1 === "mix") || (data1 === "room")) || (data1 === "youtube")) || (data1 === "soundcloud"))){
+validate311.errors = [{instancePath:instancePath+"/source",schemaPath:"#/properties/source/enum",keyword:"enum",params:{allowedValues: schema84.properties.source.enum},message:"must be equal to one of the allowed values"}];
+return false;
+}
+var valid0 = _errs4 === errors;
+}
+else {
+var valid0 = true;
 }
 }
 }
