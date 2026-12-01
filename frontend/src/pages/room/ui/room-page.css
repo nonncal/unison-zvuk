@@ -362,8 +362,17 @@
     border-color: var(--ink);
   }
   .room-panel-queue .together-panel,
-  .room-panel-people .side-queue {
+  .room-panel-people .side-queue,
+  .room-panel-chat .together-panel,
+  .room-panel-chat .side-queue {
     display: none;
+  }
+  .room-panel-queue .side-chat,
+  .room-panel-people .side-chat {
+    display: none;
+  }
+  .chat-list {
+    height: 46vh;
   }
   .mobile-close-room {
     display: inline-flex;
@@ -463,4 +472,10 @@
 }
 .panel-invite {
   margin-right: 20px;
+}
+.now-rating {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
 }

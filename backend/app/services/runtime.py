@@ -22,6 +22,8 @@ EVENTS = (
     "playback.state",
     "track.updated",
     "room.closed",
+    "chat.message",
+    "rating.updated",
 )
 OWNER_KEY = "hashtextextended('unison:api:v1:' || current_schema(), 0)"
 

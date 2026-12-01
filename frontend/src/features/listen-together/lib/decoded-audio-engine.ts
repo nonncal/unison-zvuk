@@ -1,5 +1,6 @@
 import type { Playback, SyncMeasurement } from '@/entities/room'
 import type { Track } from '@/entities/track'
+import { enablePlaybackSession } from '@/shared/lib/audio-session'
 import type { AudioObserver } from './native-audio-engine'
 
 interface Segment {
@@ -60,6 +61,8 @@ export class DecodedAudioEngine {
   }
 
   async unlock() {
+    // Before resume, in the same tap: iPhone's silent switch must not mute the music.
+    enablePlaybackSession()
     const context = this.audioContext()
     // resume must run in the original click handler, before any network await.
     try {

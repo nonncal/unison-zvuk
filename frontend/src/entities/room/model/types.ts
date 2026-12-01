@@ -14,6 +14,22 @@ export interface Participant {
   connectionState: 'online' | 'offline' | 'connecting'
   readiness: 'loading' | 'ready' | 'buffering' | 'autoplayBlocked' | 'error'
 }
+export interface ChatMessage {
+  id: string
+  participantId: string
+  displayName: string
+  text: string
+  createdAt: number
+}
+export interface RatingSummary {
+  trackId: string
+  total: number
+  count: number
+  mine?: number | null
+}
+export type EngagementEvent =
+  | { kind: 'chat'; message: ChatMessage }
+  | { kind: 'rating'; trackId: string; total: number; count: number }
 export type PlaybackStatus = 'empty' | 'paused' | 'playing' | 'ended'
 export interface Transition {
   type: 'play' | 'pause' | 'seek'
@@ -138,5 +154,6 @@ export interface Gateway {
     onError: (error: string) => void,
     onReaction?: (reaction: Reaction) => void,
     onTracksChanged?: () => void,
+    onEngagement?: (event: EngagementEvent) => void,
   ): RoomConnection
 }

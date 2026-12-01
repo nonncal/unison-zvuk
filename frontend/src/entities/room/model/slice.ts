@@ -1,11 +1,13 @@
 import { createSlice } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
-import type { ConnectionState, Snapshot, Reaction } from './types'
+import type { ConnectionState, Snapshot, Reaction, ChatMessage, RatingSummary } from './types'
 export interface RoomState {
   snapshot: Snapshot | null
   participantId: string | null
   connection: ConnectionState
   reactions: Reaction[]
+  chat: ChatMessage[]
+  ratings: Record<string, RatingSummary>
   error: string | null
 }
 const initialState: RoomState = {
@@ -14,6 +16,8 @@ const initialState: RoomState = {
   connection: 'idle',
   error: null,
   reactions: [],
+  chat: [],
+  ratings: {},
 }
 const room = createSlice({
   name: 'room',
@@ -36,6 +40,37 @@ const room = createSlice({
         ),
         action.payload,
       ].slice(-60)
+    },
+    chatLoaded(state, action: PayloadAction<ChatMessage[]>) {
+      const known = new Set(action.payload.map((m) => m.id))
+      state.chat = [...action.payload, ...state.chat.filter((m) => !known.has(m.id))].slice(-100)
+    },
+    chatReceived(state, action: PayloadAction<ChatMessage>) {
+      if (state.chat.some((m) => m.id === action.payload.id)) return
+      state.chat = [...state.chat, action.payload].slice(-100)
+    },
+    ratingsLoaded(state, action: PayloadAction<RatingSummary[]>) {
+      state.ratings = Object.fromEntries(action.payload.map((r) => [r.trackId, r]))
+    },
+    ratingChanged(
+      state,
+      action: PayloadAction<{
+        trackId: string
+        total: number
+        count: number
+        mine?: number | null
+      }>,
+    ) {
+      const { trackId, total, count, mine } = action.payload,
+        previous = state.ratings[trackId]
+      if (!count) delete state.ratings[trackId]
+      else
+        state.ratings[trackId] = {
+          trackId,
+          total,
+          count,
+          mine: mine === undefined ? previous?.mine : mine,
+        }
     },
     membership(state, action: PayloadAction<string>) {
       state.participantId = action.payload

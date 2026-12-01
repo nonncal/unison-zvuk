@@ -25,6 +25,12 @@ export const httpCompleteUpload: ValidateFunction<unknown>
 export const httpCompleteUploadResult: ValidateFunction<unknown>
 export const httpTrack: ValidateFunction<unknown>
 export const httpLyrics: ValidateFunction<unknown>
+export const httpSendChat: ValidateFunction<unknown>
+export const httpChatMessage: ValidateFunction<unknown>
+export const httpChatHistory: ValidateFunction<unknown>
+export const httpSetRating: ValidateFunction<unknown>
+export const httpRatingSummary: ValidateFunction<unknown>
+export const httpRatingList: ValidateFunction<unknown>
 export const httpTrackList: ValidateFunction<unknown>
 export const httpPlaybackURL: ValidateFunction<unknown>
 export const httpHTTPError: ValidateFunction<unknown>

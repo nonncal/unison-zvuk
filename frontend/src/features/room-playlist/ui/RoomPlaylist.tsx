@@ -13,6 +13,7 @@ import type { Snapshot, PlayerAction } from '@/entities/room'
 import type { Track } from '@/entities/track'
 import { Cover } from '@/shared/ui/Cover'
 import { apiOrigin } from '@/shared/config'
+import { RatingBadge } from '@/shared/ui/Stars'
 type Action = (payload: Omit<PlayerAction, 'expectedPlaybackRevision'>) => void
 export function PlaybackNavigation({
   snapshot,
@@ -100,6 +101,7 @@ export function RoomPlaylist({
   busy,
   onAction,
   onSelect,
+  ratings = {},
 }: {
   snapshot: Snapshot
   tracks: Track[]
@@ -107,6 +109,7 @@ export function RoomPlaylist({
   busy: boolean
   onAction: Action
   onSelect: (track: Track) => void
+  ratings?: Record<string, { total: number; count: number }>
 }) {
   const serverIds = snapshot.playlist?.trackIds ?? [],
     key = serverIds.join(),
@@ -322,7 +325,12 @@ export function RoomPlaylist({
                 onClick={() => track && onSelect(track)}
               >
                 <strong>{track?.title ?? 'Композиция'}</strong>
-                <small>{track?.artist}</small>
+                <small>
+                  {track?.artist}
+                  {ratings[id] && (
+                    <RatingBadge total={ratings[id].total} count={ratings[id].count} />
+                  )}
+                </small>
               </button>
               {canEdit && (
                 <div className="queue-actions">

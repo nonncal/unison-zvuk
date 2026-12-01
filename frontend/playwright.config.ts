@@ -15,6 +15,7 @@ export default defineConfig({
         'experience.spec.ts',
         'lyrics.spec.ts',
         'karaoke.spec.ts',
+        'engagement.spec.ts',
       ]
     : ['rooms.spec.ts', 'audio-startup.spec.ts'],
   fullyParallel: false,

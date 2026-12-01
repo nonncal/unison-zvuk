@@ -1558,6 +1558,159 @@
       "title": "Lyrics",
       "type": "object"
     },
+    "SendChat": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "SendChat",
+      "type": "object"
+    },
+    "ChatMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "participantId": {
+          "format": "uuid",
+          "title": "Participantid",
+          "type": "string"
+        },
+        "displayName": {
+          "maxLength": 32,
+          "minLength": 1,
+          "title": "Displayname",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "createdAt": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Createdat",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "participantId",
+        "displayName",
+        "text",
+        "createdAt"
+      ],
+      "title": "ChatMessage",
+      "type": "object"
+    },
+    "ChatHistory": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ChatMessage"
+          },
+          "maxItems": 100,
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "ChatHistory",
+      "type": "object"
+    },
+    "SetRating": {
+      "additionalProperties": false,
+      "properties": {
+        "stars": {
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Stars",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "stars"
+      ],
+      "title": "SetRating",
+      "type": "object"
+    },
+    "RatingSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "trackId": {
+          "format": "uuid",
+          "title": "Trackid",
+          "type": "string"
+        },
+        "total": {
+          "maximum": 500000,
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "count": {
+          "maximum": 100000,
+          "minimum": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "mine": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mine"
+        }
+      },
+      "required": [
+        "trackId",
+        "total",
+        "count"
+      ],
+      "title": "RatingSummary",
+      "type": "object"
+    },
+    "RatingList": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/RatingSummary"
+          },
+          "maxItems": 500,
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "RatingList",
+      "type": "object"
+    },
     "TrackList": {
       "additionalProperties": false,
       "properties": {
@@ -2283,6 +2436,24 @@
     },
     {
       "$ref": "#/$defs/Lyrics"
+    },
+    {
+      "$ref": "#/$defs/SendChat"
+    },
+    {
+      "$ref": "#/$defs/ChatMessage"
+    },
+    {
+      "$ref": "#/$defs/ChatHistory"
+    },
+    {
+      "$ref": "#/$defs/SetRating"
+    },
+    {
+      "$ref": "#/$defs/RatingSummary"
+    },
+    {
+      "$ref": "#/$defs/RatingList"
     },
     {
       "$ref": "#/$defs/TrackList"

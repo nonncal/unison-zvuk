@@ -5,6 +5,7 @@ import type {
   Snapshot,
   Reaction,
   ReactionEmoji,
+  EngagementEvent,
 } from '../model/types'
 import { clockSample, estimateOffset } from '@/shared/lib/clock'
 import { apiOrigin } from '@/shared/config'
@@ -19,6 +20,7 @@ export function connectWebSocket(
   onError: (error: string) => void,
   onReaction?: (reaction: Reaction) => void,
   onTracksChanged?: () => void,
+  onEngagement?: (event: EngagementEvent) => void,
 ): RoomConnection {
   let socket: WebSocket | null = null,
     disposed = false,
@@ -193,6 +195,10 @@ export function connectWebSocket(
             emoji: message.payload.emoji,
             createdAt: Date.now(),
           })
+        } else if (message.type === 'chat.message') {
+          onEngagement?.({ kind: 'chat', message: message.payload })
+        } else if (message.type === 'rating.updated') {
+          onEngagement?.({ kind: 'rating', ...message.payload })
         } else if (message.type === 'track.updated') onTracksChanged?.()
         else if (message.type === 'command.ack' || message.type === 'command.error') {
           const p = message.payload

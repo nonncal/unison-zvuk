@@ -24,6 +24,7 @@ from app.api.battle import router as battle_router
 from app.api.body_limit import RequestBodyLimit
 from app.api.covers import router as covers_router
 from app.api.dj import router as dj_router
+from app.api.engagement import router as engagement_router
 from app.api.lyrics import router as lyrics_router
 from app.api.media import router as media_router
 from app.api.rooms import error_body, router
@@ -123,6 +124,7 @@ def create_app(
     app.include_router(dj_router)
     app.include_router(media_router)
     app.include_router(covers_router)
+    app.include_router(engagement_router)
     app.include_router(lyrics_router)
     app.include_router(social_router)
     app.include_router(battle_router)

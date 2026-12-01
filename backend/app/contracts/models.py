@@ -221,6 +221,46 @@ class DecideSuggestion(WireModel):
     accept: StrictBool
 
 
+class SendChat(InputModel):
+    text: Annotated[StrictStr, Field(min_length=1, max_length=500)]
+
+    @field_validator("text", mode="before")
+    @classmethod
+    def normalize_text(cls, value: object) -> object:
+        return plain_text(value) if isinstance(value, str) else value
+
+
+class ChatMessage(WireModel):
+    id: UUID
+    participant_id: UUID
+    display_name: Annotated[StrictStr, Field(min_length=1, max_length=32)]
+    text: Annotated[StrictStr, Field(min_length=1, max_length=500)]
+    created_at: Milliseconds
+
+
+class ChatHistory(WireModel):
+    items: Annotated[list[ChatMessage], Field(max_length=100)]
+
+
+class SetRating(InputModel):
+    stars: Annotated[StrictInt, Field(ge=1, le=5)]
+
+
+class RatingChanged(WireModel):
+    track_id: UUID
+    # Whole numbers only on the wire; the client divides total by count.
+    total: Annotated[StrictInt, Field(ge=0, le=500_000)]
+    count: Annotated[StrictInt, Field(ge=0, le=100_000)]
+
+
+class RatingSummary(RatingChanged):
+    mine: Annotated[StrictInt, Field(ge=1, le=5)] | None = None
+
+
+class RatingList(WireModel):
+    items: Annotated[list[RatingSummary], Field(max_length=500)]
+
+
 class Playlist(WireModel):
     next_track_id: UUID | None = None
     suggestions: Annotated[list[TrackSuggestion], Field(max_length=20)] = Field(

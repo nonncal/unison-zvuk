@@ -25,6 +25,12 @@ export type HTTPMessage =
   | CompleteUploadResult
   | Track
   | Lyrics
+  | SendChat
+  | ChatMessage
+  | ChatHistory
+  | SetRating
+  | RatingSummary
+  | RatingList
   | TrackList
   | PlaybackURL
   | HTTPError
@@ -453,7 +459,26 @@ export type Lines = LyricLine[] | null;
 export type T = number;
 export type Text = string;
 export type Text1 = string | null;
-export type Items1 = Track[];
+export type Text2 = string;
+export type Id6 = string;
+export type Participantid4 = string;
+export type Displayname7 = string;
+export type Text3 = string;
+export type Createdat = number;
+/**
+ * @maxItems 100
+ */
+export type Items1 = ChatMessage[];
+export type Stars = number;
+export type Trackid8 = string;
+export type Total1 = number;
+export type Count = number;
+export type Mine = number | null;
+/**
+ * @maxItems 500
+ */
+export type Items2 = RatingSummary[];
+export type Items3 = Track[];
 export type Nextcursor = string | null;
 export type Url = string;
 export type Expiresat5 = number;
@@ -471,34 +496,34 @@ export type Moderated3 = boolean;
 export type Canedit1 = boolean;
 export type Expectedplaybackrevision1 = number;
 export type Action = "next" | "previous" | "add" | "remove" | "move" | "options";
-export type Trackid8 = string | null;
+export type Trackid9 = string | null;
 export type Toindex = number | null;
 export type Repeat1 = ("off" | "all" | "one") | null;
 export type Shuffle1 = boolean | null;
 export type Status6 = "pending" | "approved" | "admitted" | "rejected" | "cancelled" | "expired" | "none";
 export type Status7 = "pending" | "approved" | "admitted" | "rejected" | "cancelled" | "expired" | "none";
-export type Id6 = string;
-export type Displayname7 = string;
-export type Requestedat = number;
-export type Items2 = WaitingGuest[];
-export type Admit = boolean;
 export type Id7 = string;
+export type Displayname8 = string;
+export type Requestedat = number;
+export type Items4 = WaitingGuest[];
+export type Admit = boolean;
+export type Id8 = string;
 export type Title7 = string;
 export type Capacity4 = number;
 export type Role2 = "host" | "listener";
-export type Items3 = MyRoom[];
+export type Items5 = MyRoom[];
 export type Action1 = "transfer" | "remove";
 export type Query = string;
 export type Source2 = "youtube" | "soundcloud";
-export type Trackid9 = string;
+export type Trackid10 = string;
 export type Status8 = "uploading";
 export type Title8 = string;
 export type Artist4 = string;
 export type Durationms2 = number | null;
 export type Url1 = string;
 export type Thumbnailurl = string | null;
-export type Items4 = SongCandidate[];
-export type Trackid10 = string;
+export type Items6 = SongCandidate[];
+export type Trackid11 = string;
 export type Singerids = string[];
 export type Turnindex = number;
 export type Score1 = number;
@@ -748,8 +773,33 @@ export interface LyricLine {
   t: T;
   text: Text;
 }
-export interface TrackList {
+export interface SendChat {
+  text: Text2;
+}
+export interface ChatMessage {
+  id: Id6;
+  participantId: Participantid4;
+  displayName: Displayname7;
+  text: Text3;
+  createdAt: Createdat;
+}
+export interface ChatHistory {
   items: Items1;
+}
+export interface SetRating {
+  stars: Stars;
+}
+export interface RatingSummary {
+  trackId: Trackid8;
+  total: Total1;
+  count: Count;
+  mine?: Mine;
+}
+export interface RatingList {
+  items: Items2;
+}
+export interface TrackList {
+  items: Items3;
   nextCursor?: Nextcursor;
 }
 export interface PlaybackURL {
@@ -785,7 +835,7 @@ export interface EditorPermission {
 export interface PlayerAction {
   expectedPlaybackRevision: Expectedplaybackrevision1;
   action: Action;
-  trackId?: Trackid8;
+  trackId?: Trackid9;
   toIndex?: Toindex;
   repeat?: Repeat1;
   shuffle?: Shuffle1;
@@ -798,21 +848,21 @@ export interface EntryResult {
   membership?: JoinRoomResult | null;
 }
 export interface WaitingList {
-  items: Items2;
+  items: Items4;
 }
 export interface WaitingGuest {
-  id: Id6;
-  displayName: Displayname7;
+  id: Id7;
+  displayName: Displayname8;
   requestedAt: Requestedat;
 }
 export interface AdmissionDecision {
   admit: Admit;
 }
 export interface MyRooms {
-  items: Items3;
+  items: Items5;
 }
 export interface MyRoom {
-  id: Id7;
+  id: Id8;
   title: Title7;
   capacity: Capacity4;
   role: Role2;
@@ -828,11 +878,11 @@ export interface ImportTrack {
   source?: Source2;
 }
 export interface ImportTrackResult {
-  trackId: Trackid9;
+  trackId: Trackid10;
   status?: Status8;
 }
 export interface SongSearchResult {
-  items: Items4;
+  items: Items6;
 }
 export interface SongCandidate {
   title: Title8;
@@ -842,7 +892,7 @@ export interface SongCandidate {
   thumbnailUrl?: Thumbnailurl;
 }
 export interface StartBattle {
-  trackId: Trackid10;
+  trackId: Trackid11;
   singerIds: Singerids;
 }
 export interface BattleTurnScore {

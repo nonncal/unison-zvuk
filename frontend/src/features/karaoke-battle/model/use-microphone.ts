@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { endRecordingSession, startRecordingSession } from '@/shared/lib/audio-session'
 import { frame, rms, type VoiceFrame } from '../lib/voice'
 
 export type MicState = 'off' | 'starting' | 'on' | 'denied'
@@ -21,6 +22,7 @@ export function useMicrophone() {
     parts.current = null
     current?.stream.getTracks().forEach((track) => track.stop())
     void current?.context.close().catch(() => undefined)
+    endRecordingSession()
     setState('off')
   }, [])
 
@@ -28,6 +30,7 @@ export function useMicrophone() {
     if (parts.current) return
     const started = ++generation.current
     setState('starting')
+    startRecordingSession()
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         // Echo cancellation keeps the song from the speakers out of the score.
@@ -49,6 +52,7 @@ export function useMicrophone() {
       }
       setState('on')
     } catch {
+      endRecordingSession()
       setState('denied')
     }
   }, [])

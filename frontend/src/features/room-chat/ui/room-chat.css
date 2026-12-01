@@ -1,0 +1,67 @@
+.chat {
+  display: grid;
+  gap: 12px;
+}
+.chat-list {
+  list-style: none;
+  margin: 0;
+  padding: 12px 8px 12px 14px;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  height: 260px;
+  overflow-y: auto;
+  border-radius: var(--r-sheet);
+  background: var(--raise);
+  scrollbar-width: thin;
+}
+.chat-empty {
+  color: var(--muted);
+  font-size: 14px;
+}
+.chat-item {
+  display: grid;
+  gap: 2px;
+  padding-left: 10px;
+  box-shadow: inset 3px 0 0 var(--tone, var(--tone-0));
+}
+.chat-author {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tone, var(--tone-0));
+}
+.chat-author time {
+  color: var(--muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.chat-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  line-height: 1.4;
+}
+.chat-form {
+  display: flex;
+  gap: 8px;
+}
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--ground);
+}
+.chat-send {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--you);
+  color: var(--on-accent);
+  display: grid;
+  place-items: center;
+}

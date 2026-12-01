@@ -12,9 +12,12 @@ import { RoomSettings, WaitingRoom, ParticipantActions } from '@/features/manage
 import { CreateRoomDialog } from '@/features/create-room'
 import { EditCover } from '@/features/edit-cover'
 import { SongLyrics } from '@/features/song-lyrics'
+import { RoomChat } from '@/features/room-chat'
+import { RatePrompt } from '@/features/rate-track'
+import { StarRating, RatingBadge } from '@/shared/ui/Stars'
 import { audioEngine } from '@/features/listen-together'
 import { apiOrigin } from '@/shared/config'
-import { roomActions, selectRoomState } from '@/entities/room'
+import { roomActions, roomApi, selectRoomState } from '@/entities/room'
 import { Link } from 'react-router-dom'
 import {
   Check,
@@ -45,7 +48,8 @@ import { gateway } from '@/entities/room'
 import { RoomParticipants } from '@/widgets/room-participants'
 import { useRoomPage } from '../model/use-room-page'
 export function Room() {
-  const [panel, setPanel] = useState<'queue' | 'people'>('queue')
+  const [panel, setPanel] = useState<'queue' | 'people' | 'chat'>('queue'),
+    [seenChat, setSeenChat] = useState(0)
   const {
     roomId,
     snapshot,
@@ -88,7 +92,12 @@ export function Room() {
     retryAudio,
   } = useRoomPage()
   const dispatch = useDispatch(),
-    { reactions } = useSelector(selectRoomState)
+    { reactions, chat, ratings } = useSelector(selectRoomState),
+    selectPanel = (next: typeof panel) => {
+      if (panel === 'chat' || next === 'chat') setSeenChat(chat.length)
+      setPanel(next)
+    },
+    unreadChat = panel === 'chat' ? 0 : Math.max(0, chat.length - seenChat)
   const received = (value: NonNullable<typeof snapshot>) => dispatch(roomActions.received(value))
   if (!snapshot || snapshot.room.id !== roomId)
     return (
@@ -209,10 +218,15 @@ export function Room() {
           </div>
         )}
         <div className="room-panel-tabs" aria-label="Раздел комнаты">
-          <button aria-pressed={panel === 'queue'} onClick={() => setPanel('queue')}>
+          <button aria-pressed={panel === 'queue'} onClick={() => selectPanel('queue')}>
             Очередь
           </button>
-          <button aria-pressed={panel === 'people'} onClick={() => setPanel('people')}>
+          {gateway.mode === 'api' && (
+            <button aria-pressed={panel === 'chat'} onClick={() => selectPanel('chat')}>
+              Чат{unreadChat ? ` (${unreadChat})` : ''}
+            </button>
+          )}
+          <button aria-pressed={panel === 'people'} onClick={() => selectPanel('people')}>
             Участники ({snapshot.participants.length})
           </button>
         </div>
@@ -235,6 +249,26 @@ export function Room() {
                   <>
                     <h2>{selected.title}</h2>
                     <p>{selected.artist || 'Исполнитель не указан'}</p>
+                    {gateway.mode === 'api' && (
+                      <div className="now-rating">
+                        <StarRating
+                          value={ratings[selected.id]?.mine}
+                          label="Ваша оценка песни"
+                          onChange={(stars) => {
+                            void roomApi
+                              .rate(roomId, selected.id, stars)
+                              .then((summary) => dispatch(roomActions.ratingChanged(summary)))
+                              .catch(() => undefined)
+                          }}
+                        />
+                        {ratings[selected.id] && (
+                          <RatingBadge
+                            total={ratings[selected.id].total}
+                            count={ratings[selected.id].count}
+                          />
+                        )}
+                      </div>
+                    )}
                   </>
                 ) : (
                   <>
@@ -369,6 +403,7 @@ export function Room() {
                   canEdit={canEdit}
                   busy={busy || controlsDisabled}
                   onAction={(payload) => void playerAction(payload)}
+                  ratings={ratings}
                   onSelect={(track) =>
                     void command({ type: 'playback.select', payload: { trackId: track.id } })
                   }
@@ -379,6 +414,17 @@ export function Room() {
                   isHost={isHost}
                   disabled={connection !== 'connected'}
                   onSnapshot={received}
+                />
+              </div>
+            )}
+            {gateway.mode === 'api' && (
+              <div className="side-chat">
+                <RoomChat
+                  roomId={roomId}
+                  messages={chat}
+                  participants={snapshot.participants}
+                  participantId={participantId}
+                  disabled={connection !== 'connected'}
                 />
               </div>
             )}
@@ -421,6 +467,14 @@ export function Room() {
           </button>
         )}
       </main>
+      {gateway.mode === 'api' && (
+        <RatePrompt
+          roomId={roomId}
+          tracks={tracks}
+          trackId={snapshot.playback.trackId ?? null}
+          status={displayStatus}
+        />
+      )}
       {dialog === 'rooms' && (
         <RoomSwitcher
           currentId={roomId}

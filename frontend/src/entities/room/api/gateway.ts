@@ -148,8 +148,25 @@ const remoteGateway: Gateway = {
       body: JSON.stringify({ expectedPlaybackRevision: revision }),
     })
   },
-  connect(roomId, _pid, onSnapshot, onConnection, onError, onReaction, onTracksChanged) {
-    return connectWebSocket(roomId, onSnapshot, onConnection, onError, onReaction, onTracksChanged)
+  connect(
+    roomId,
+    _pid,
+    onSnapshot,
+    onConnection,
+    onError,
+    onReaction,
+    onTracksChanged,
+    onEngagement,
+  ) {
+    return connectWebSocket(
+      roomId,
+      onSnapshot,
+      onConnection,
+      onError,
+      onReaction,
+      onTracksChanged,
+      onEngagement,
+    )
   },
 }
 const originalCreate = remoteGateway.create

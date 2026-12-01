@@ -206,6 +206,93 @@
       "title": "BattleTurn",
       "type": "object"
     },
+    "ChatCreated": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "eventId": {
+          "format": "uuid",
+          "title": "Eventid",
+          "type": "string"
+        },
+        "serverTimeMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Servertimems",
+          "type": "integer"
+        },
+        "playbackRevision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Playbackrevision",
+          "type": "integer"
+        },
+        "type": {
+          "const": "chat.message",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ChatMessage"
+        }
+      },
+      "required": [
+        "v",
+        "eventId",
+        "serverTimeMs",
+        "playbackRevision",
+        "type",
+        "payload"
+      ],
+      "title": "ChatCreated",
+      "type": "object"
+    },
+    "ChatMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "participantId": {
+          "format": "uuid",
+          "title": "Participantid",
+          "type": "string"
+        },
+        "displayName": {
+          "maxLength": 32,
+          "minLength": 1,
+          "title": "Displayname",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "createdAt": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Createdat",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "participantId",
+        "displayName",
+        "text",
+        "createdAt"
+      ],
+      "title": "ChatMessage",
+      "type": "object"
+    },
     "ClockReply": {
       "additionalProperties": false,
       "properties": {
@@ -1029,6 +1116,80 @@
       "title": "PresencePayload",
       "type": "object"
     },
+    "RatingChanged": {
+      "additionalProperties": false,
+      "properties": {
+        "trackId": {
+          "format": "uuid",
+          "title": "Trackid",
+          "type": "string"
+        },
+        "total": {
+          "maximum": 500000,
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "count": {
+          "maximum": 100000,
+          "minimum": 0,
+          "title": "Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "trackId",
+        "total",
+        "count"
+      ],
+      "title": "RatingChanged",
+      "type": "object"
+    },
+    "RatingUpdated": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "eventId": {
+          "format": "uuid",
+          "title": "Eventid",
+          "type": "string"
+        },
+        "serverTimeMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Servertimems",
+          "type": "integer"
+        },
+        "playbackRevision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Playbackrevision",
+          "type": "integer"
+        },
+        "type": {
+          "const": "rating.updated",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/RatingChanged"
+        }
+      },
+      "required": [
+        "v",
+        "eventId",
+        "serverTimeMs",
+        "playbackRevision",
+        "type",
+        "payload"
+      ],
+      "title": "RatingUpdated",
+      "type": "object"
+    },
     "ReactionCreated": {
       "additionalProperties": false,
       "properties": {
@@ -1582,6 +1743,7 @@
   },
   "discriminator": {
     "mapping": {
+      "chat.message": "#/$defs/ChatCreated",
       "clock.reply": "#/$defs/ClockReply",
       "command.ack": "#/$defs/CommandAck",
       "command.error": "#/$defs/CommandError",
@@ -1590,6 +1752,7 @@
       "host.changed": "#/$defs/HostChanged",
       "playback.state": "#/$defs/PlaybackState",
       "presence.changed": "#/$defs/PresenceChanged",
+      "rating.updated": "#/$defs/RatingUpdated",
       "reaction.created": "#/$defs/ReactionCreated",
       "room.closed": "#/$defs/RoomClosed",
       "room.snapshot": "#/$defs/RoomSnapshot",
@@ -1633,6 +1796,12 @@
     },
     {
       "$ref": "#/$defs/ReactionCreated"
+    },
+    {
+      "$ref": "#/$defs/ChatCreated"
+    },
+    {
+      "$ref": "#/$defs/RatingUpdated"
     }
   ]
 }

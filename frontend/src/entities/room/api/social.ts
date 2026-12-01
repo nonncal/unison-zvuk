@@ -70,6 +70,20 @@ export const roomApi = {
     )
   },
   mine: () => requestModel('MyRooms', '/rooms'),
+  messages: (roomId: string) => requestModel('ChatHistory', `/rooms/${roomId}/messages`),
+  sendMessage: (roomId: string, text: string) =>
+    requestModel('ChatMessage', `/rooms/${roomId}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    }),
+  ratings: (roomId: string) => requestModel('RatingList', `/rooms/${roomId}/ratings`),
+  rate: (roomId: string, trackId: string, stars: number) =>
+    requestModel('RatingSummary', `/rooms/${roomId}/tracks/${trackId}/rating`, {
+      method: 'PUT',
+      body: JSON.stringify({ stars }),
+    }),
+  unrate: (roomId: string, trackId: string) =>
+    request(`/rooms/${roomId}/tracks/${trackId}/rating`, { method: 'DELETE' }),
   waiting: (roomId: string) => requestModel('WaitingList', `/rooms/${roomId}/waiting`),
   decide: (roomId: string, id: string, admit: boolean) =>
     requestModel('WaitingList', `/rooms/${roomId}/waiting/${id}`, {

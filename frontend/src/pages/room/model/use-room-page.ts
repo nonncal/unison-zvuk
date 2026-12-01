@@ -18,6 +18,8 @@ import {
 } from '@/features/listen-together'
 import { AppError, errorMessage } from '@/shared/lib/errors'
 import { toast } from '@/shared/lib/toast'
+import { showNowPlaying } from '@/shared/lib/audio-session'
+import { apiOrigin } from '@/shared/config'
 export function useRoomPage() {
   const { roomId = '' } = useParams(),
     navigate = useNavigate(),
@@ -49,6 +51,22 @@ export function useRoomPage() {
   const { tracks, reloadTracks, selected, transport, position, displayStatus, serverNow } =
     useListeningRoom(roomId, retry)
   useEffect(() => () => clearTimeout(toastTimer.current), [])
+  const playing = displayStatus === 'playing'
+  useEffect(() => {
+    showNowPlaying(
+      selected
+        ? {
+            title: selected.title,
+            artist: selected.artist,
+            coverUrl: selected.coverUrl
+              ? `${apiOrigin}/api/v1/rooms/${roomId}/${selected.coverUrl}`
+              : null,
+          }
+        : null,
+      playing,
+    )
+  }, [roomId, selected, playing])
+  useEffect(() => () => showNowPlaying(null, false), [])
   const known = useRef<{ room: string; ids: Map<string, string> } | null>(null)
   useEffect(() => {
     if (!snapshot || snapshot.room.id !== roomId) return

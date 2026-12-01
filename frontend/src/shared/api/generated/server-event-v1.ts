@@ -12,7 +12,9 @@ export type ServerEvent =
   | RoomClosed
   | CommandAck
   | CommandError
-  | ReactionCreated;
+  | ReactionCreated
+  | ChatCreated
+  | RatingUpdated;
 export type V = 1;
 export type Eventid = string;
 export type Servertimems = number;
@@ -411,6 +413,24 @@ export type Playbackrevision12 = number;
 export type Type12 = "reaction.created";
 export type Emoji = "❤️" | "🔥" | "👏" | "✨" | "🎶" | "😂";
 export type Participantid3 = string;
+export type V12 = 1;
+export type Eventid12 = string;
+export type Servertimems12 = number;
+export type Playbackrevision13 = number;
+export type Type13 = "chat.message";
+export type Id5 = string;
+export type Participantid4 = string;
+export type Displayname3 = string;
+export type Text = string;
+export type Createdat = number;
+export type V13 = 1;
+export type Eventid13 = string;
+export type Servertimems13 = number;
+export type Playbackrevision14 = number;
+export type Type14 = "rating.updated";
+export type Trackid5 = string;
+export type Total1 = number;
+export type Count = number;
 
 export interface Hello {
   v: V;
@@ -657,4 +677,32 @@ export interface ReactionCreated {
 export interface ReactionCreatedPayload {
   emoji: Emoji;
   participantId: Participantid3;
+}
+export interface ChatCreated {
+  v: V12;
+  eventId: Eventid12;
+  serverTimeMs: Servertimems12;
+  playbackRevision: Playbackrevision13;
+  type: Type13;
+  payload: ChatMessage;
+}
+export interface ChatMessage {
+  id: Id5;
+  participantId: Participantid4;
+  displayName: Displayname3;
+  text: Text;
+  createdAt: Createdat;
+}
+export interface RatingUpdated {
+  v: V13;
+  eventId: Eventid13;
+  serverTimeMs: Servertimems13;
+  playbackRevision: Playbackrevision14;
+  type: Type14;
+  payload: RatingChanged;
+}
+export interface RatingChanged {
+  trackId: Trackid5;
+  total: Total1;
+  count: Count;
 }

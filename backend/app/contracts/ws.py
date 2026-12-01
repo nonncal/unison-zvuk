@@ -5,11 +5,13 @@ from uuid import UUID
 from pydantic import Field, StrictBool, StrictInt, StrictStr, TypeAdapter, field_validator
 
 from app.contracts.models import (
+    ChatMessage,
     EmptyPayload,
     Milliseconds,
     Participant,
     Playback,
     Position,
+    RatingChanged,
     Readiness,
     Revision,
     Snapshot,
@@ -254,6 +256,16 @@ class ReactionCreated(Event):
     payload: ReactionCreatedPayload
 
 
+class ChatCreated(Event):
+    type: Literal["chat.message"]
+    payload: ChatMessage
+
+
+class RatingUpdated(Event):
+    type: Literal["rating.updated"]
+    payload: RatingChanged
+
+
 ServerEvent = Annotated[
     Hello
     | RoomSnapshot
@@ -266,7 +278,9 @@ ServerEvent = Annotated[
     | RoomClosed
     | CommandAck
     | CommandError
-    | ReactionCreated,
+    | ReactionCreated
+    | ChatCreated
+    | RatingUpdated,
     Field(discriminator="type"),
 ]
 event_adapter = TypeAdapter(cast(type[ServerEvent], ServerEvent))

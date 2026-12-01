@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import { useDispatch, useSelector, useStore } from 'react-redux'
-import { roomActions, selectRoomState, timelineAt, gateway } from '@/entities/room'
+import { roomActions, selectRoomState, timelineAt, gateway, roomApi } from '@/entities/room'
 import type { RoomConnection, RoomState } from '@/entities/room'
 import { useRoomTracksQuery, type Track } from '@/entities/track'
 import { appMode } from '@/shared/config'
@@ -50,6 +50,16 @@ export function useListeningRoom(roomId: string, retry: number) {
         if (cancelled) return
         dispatch(roomActions.membership(membership.participantId))
         dispatch(roomActions.received(membership.snapshot))
+        if (appMode === 'api') {
+          roomApi
+            .messages(roomId)
+            .then((history) => !cancelled && dispatch(roomActions.chatLoaded(history.items)))
+            .catch(() => undefined)
+          roomApi
+            .ratings(roomId)
+            .then((list) => !cancelled && dispatch(roomActions.ratingsLoaded(list.items)))
+            .catch(() => undefined)
+        }
         transport.current = gateway.connect(
           roomId,
           membership.participantId,
@@ -59,6 +69,10 @@ export function useListeningRoom(roomId: string, retry: number) {
           (reaction) => dispatch(roomActions.reaction(reaction)),
           () => {
             void refetch()
+          },
+          (event) => {
+            if (event.kind === 'chat') dispatch(roomActions.chatReceived(event.message))
+            else dispatch(roomActions.ratingChanged(event))
           },
         )
       })
