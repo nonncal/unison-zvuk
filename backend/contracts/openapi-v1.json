@@ -14230,6 +14230,17 @@
           "reason": {
             "type": "string",
             "title": "Reason"
+          },
+          "coverUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverurl"
           }
         },
         "additionalProperties": false,

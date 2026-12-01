@@ -22,7 +22,19 @@ export function DJSuggestions({
         {result.suggestions.map((item) => {
           const inQueue = item.kind === 'roomTrack' && queued.includes(item.trackId)
           return (
-            <li key={item.kind === 'roomTrack' ? item.trackId : `${item.artist} – ${item.title}`}>
+            <li
+              key={item.kind === 'roomTrack' ? item.trackId : `${item.artist} – ${item.title}`}
+              className={item.kind === 'external' && item.coverUrl ? 'with-cover' : undefined}
+            >
+              {item.kind === 'external' && item.coverUrl && (
+                <img
+                  className="dj-cover"
+                  src={item.coverUrl}
+                  alt=""
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                />
+              )}
               <strong>{item.title}</strong>
               {item.artist && <span>{item.artist}</span>}
               <p>{item.reason}</p>

@@ -275,3 +275,56 @@ def test_worker_marks_every_failure_instead_of_leaving_the_upload_reserved(
         monkeypatch.setattr(worker, "fetch", boom)
         worker.import_song(None, str(uuid4()), "q")
         assert failed[-1] == code
+
+
+def png(width: int, height: int) -> bytes:
+    from io import BytesIO
+
+    from PIL import Image
+
+    output = BytesIO()
+    Image.new("RGB", (width, height), (200, 30, 30)).save(output, format="PNG")
+    return output.getvalue()
+
+
+def test_import_cover_prefers_library_art_then_a_square_thumbnail(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from io import BytesIO
+
+    from PIL import Image
+
+    from app.services.music_library import LibraryTrack
+    from app.workers import song_import as worker
+
+    song = song_import.FetchedSong(
+        tmp_path / "a.m4a",
+        "audio/mp4",
+        "Медведица",
+        "Мумий Тролль",
+        200_000,
+        None,
+        "https://i.ytimg.com/vi/x/maxresdefault.jpg",
+    )
+    fetched: list[str] = []
+
+    def download(url: str) -> bytes:
+        fetched.append(url)
+        return png(1280, 720)
+
+    monkeypatch.setattr(worker, "download_cover", download)
+    monkeypatch.setattr(
+        worker,
+        "lookup",
+        lambda a, t: LibraryTrack(t, a, None, None, "https://cdn.deezer/1000.jpg", "deezer"),
+    )
+    assert worker.find_cover(song) is not None
+    assert fetched == ["https://cdn.deezer/1000.jpg"]
+
+    fetched.clear()
+    monkeypatch.setattr(worker, "lookup", lambda a, t: None)
+    cover = worker.find_cover(song)
+    assert fetched == ["https://i.ytimg.com/vi/x/maxresdefault.jpg"]
+    assert cover is not None
+    with Image.open(BytesIO(cover)) as image:
+        assert image.width == image.height  # the 16:9 thumbnail was cropped square

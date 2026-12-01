@@ -9909,7 +9909,7 @@ return errors === 0;
 }
 validate188.evaluated = {"props":true,"dynamicProps":false,"dynamicItems":false};
 
-const schema87 = {"additionalProperties":false,"properties":{"kind":{"const":"external","title":"Kind","type":"string"},"title":{"title":"Title","type":"string"},"artist":{"title":"Artist","type":"string"},"reason":{"title":"Reason","type":"string"}},"required":["kind","title","artist","reason"],"title":"DJExternalTrack","type":"object"};
+const schema87 = {"additionalProperties":false,"properties":{"kind":{"const":"external","title":"Kind","type":"string"},"title":{"title":"Title","type":"string"},"artist":{"title":"Artist","type":"string"},"reason":{"title":"Reason","type":"string"},"coverUrl":{"anyOf":[{"type":"string"},{"type":"null"}],"default":null,"title":"Coverurl"}},"required":["kind","title","artist","reason"],"title":"DJExternalTrack","type":"object"};
 
 function validate190(data, {instancePath="", parentData, parentDataProperty, rootData=data, dynamicAnchors={}}={}){
 let vErrors = null;
@@ -9931,7 +9931,7 @@ return false;
 else {
 const _errs1 = errors;
 for(const key0 in data){
-if(!((((key0 === "kind") || (key0 === "title")) || (key0 === "artist")) || (key0 === "reason"))){
+if(!(((((key0 === "kind") || (key0 === "title")) || (key0 === "artist")) || (key0 === "reason")) || (key0 === "coverUrl"))){
 validate190.errors = [{instancePath,schemaPath:"#/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key0},message:"must NOT have additional properties"}];
 return false;
 break;
@@ -9989,6 +9989,67 @@ var valid0 = _errs8 === errors;
 }
 else {
 var valid0 = true;
+}
+if(valid0){
+if(data.coverUrl !== undefined){
+let data4 = data.coverUrl;
+const _errs10 = errors;
+const _errs11 = errors;
+let valid1 = false;
+const _errs12 = errors;
+if(typeof data4 !== "string"){
+const err0 = {instancePath:instancePath+"/coverUrl",schemaPath:"#/properties/coverUrl/anyOf/0/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err0];
+}
+else {
+vErrors.push(err0);
+}
+errors++;
+}
+var _valid0 = _errs12 === errors;
+valid1 = valid1 || _valid0;
+const _errs14 = errors;
+if(data4 !== null){
+const err1 = {instancePath:instancePath+"/coverUrl",schemaPath:"#/properties/coverUrl/anyOf/1/type",keyword:"type",params:{type: "null"},message:"must be null"};
+if(vErrors === null){
+vErrors = [err1];
+}
+else {
+vErrors.push(err1);
+}
+errors++;
+}
+var _valid0 = _errs14 === errors;
+valid1 = valid1 || _valid0;
+if(!valid1){
+const err2 = {instancePath:instancePath+"/coverUrl",schemaPath:"#/properties/coverUrl/anyOf",keyword:"anyOf",params:{},message:"must match a schema in anyOf"};
+if(vErrors === null){
+vErrors = [err2];
+}
+else {
+vErrors.push(err2);
+}
+errors++;
+validate190.errors = vErrors;
+return false;
+}
+else {
+errors = _errs11;
+if(vErrors !== null){
+if(_errs11){
+vErrors.length = _errs11;
+}
+else {
+vErrors = null;
+}
+}
+}
+var valid0 = _errs10 === errors;
+}
+else {
+var valid0 = true;
+}
 }
 }
 }

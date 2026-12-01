@@ -62,6 +62,7 @@ class FetchedSong:
     artist: str
     duration_ms: int | None
     page_url: str | None
+    thumbnail_url: str | None = None
 
 
 def is_url(query: str) -> bool:
@@ -253,6 +254,7 @@ def fetch(resolved: str, directory: Path, *, max_bytes: int, max_duration_ms: in
         raise ImportFailed("FILE_TOO_LARGE")
     title, artist = split_title(info)
     page = info.get("webpage_url") or info.get("original_url")
+    thumbnail = info.get("thumbnail")
     return FetchedSong(
         path=path,
         content_type=content_type,
@@ -260,6 +262,7 @@ def fetch(resolved: str, directory: Path, *, max_bytes: int, max_duration_ms: in
         artist=artist,
         duration_ms=duration_ms(info),
         page_url=page[:512] if isinstance(page, str) and is_url(page) else None,
+        thumbnail_url=thumbnail if isinstance(thumbnail, str) and is_url(thumbnail) else None,
     )
 
 

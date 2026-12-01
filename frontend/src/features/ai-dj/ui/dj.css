@@ -99,3 +99,19 @@
   background: var(--float);
   color: var(--ink);
 }
+
+.dj-suggestions li.with-cover {
+  position: relative;
+  padding-left: 76px;
+  min-height: 64px;
+}
+.dj-cover {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--raise);
+}

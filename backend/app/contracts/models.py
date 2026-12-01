@@ -146,6 +146,8 @@ class DJExternalTrack(WireModel):
     title: StrictStr
     artist: StrictStr
     reason: StrictStr
+    # Album art from the music library that confirmed the song exists.
+    cover_url: StrictStr | None = None
 
 
 DJSuggestion = Annotated[DJRoomTrack | DJExternalTrack, Field(discriminator="kind")]

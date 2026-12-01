@@ -25,9 +25,18 @@ from app.domain.errors import DomainError
 from app.domain.media import Media
 from app.domain.rooms import Rooms
 from app.resources import Resources
+from app.services.covers import normalize_cover, square_cover
 from app.services.lyrics import dump, parse_lyrics
+from app.services.music_library import download_cover, lookup
 from app.services.security import Security
-from app.services.song_import import FetchedSong, ImportFailed, fetch, find_lyrics, target
+from app.services.song_import import (
+    FetchedSong,
+    ImportFailed,
+    fetch,
+    find_lyrics,
+    public_network_only,
+    target,
+)
 from app.services.storage import Storage
 from app.workers.celery_app import celery_app
 
@@ -85,7 +94,31 @@ async def fail(upload_id: UUID, code: str) -> None:
         await resources.close()
 
 
-async def finish(upload_id: UUID, song: FetchedSong, data: bytes, lyrics: str | None) -> None:
+def find_cover(song: FetchedSong) -> bytes | None:
+    """Album art from a music library, else the source's own thumbnail. Never raises."""
+    found = lookup(song.artist, song.title)
+    candidates = [(found.cover_url, False)] if found and found.cover_url else []
+    if song.thumbnail_url:
+        candidates.append((song.thumbnail_url, True))
+    for url, wide in candidates:
+        with public_network_only():
+            raw = download_cover(url) if url else None
+        if not raw:
+            continue
+        try:
+            return square_cover(raw) if wide else normalize_cover(raw)
+        except DomainError:
+            continue
+    return None
+
+
+async def finish(
+    upload_id: UUID,
+    song: FetchedSong,
+    data: bytes,
+    lyrics: str | None,
+    cover: bytes | None = None,
+) -> None:
     settings = load_settings()
     resources = Resources(settings)
     media = media_service(settings, resources)
@@ -119,6 +152,9 @@ async def finish(upload_id: UUID, song: FetchedSong, data: bytes, lyrics: str | 
             track.title = song.title
             track.artist = song.artist
             track.source_uri = song.page_url or track.source_uri
+            if cover is not None and track.cover_data is None:
+                track.cover_data = cover
+                track.cover_version += 1
             if lyrics and not track.lyrics:
                 try:
                     track.lyrics = dump(parse_lyrics(lyrics, "lrclib"))
@@ -161,7 +197,8 @@ def import_song(task: Task, upload_id: str, query: str, source: str = "youtube")
             )
             data = song.path.read_bytes()
         lyrics = find_lyrics(song.artist, song.title, song.duration_ms)
-        asyncio.run(finish(parsed, song, data, lyrics))
+        cover = find_cover(song)
+        asyncio.run(finish(parsed, song, data, lyrics, cover))
     except ImportFailed as error:
         asyncio.run(fail(parsed, error.code))
     except SoftTimeLimitExceeded:

@@ -236,3 +236,65 @@ def test_room_source_says_when_the_whole_library_is_queued() -> None:
     with pytest.raises(DomainError) as error:
         validate_suggestions(reply_with(outside), context)
     assert error.value.code == "DJ_LIBRARY_EXHAUSTED"
+
+
+def test_outside_songs_no_library_knows_are_dropped() -> None:
+    from app.services.music_library import LibraryTrack
+
+    context = build_context(dbm.Room(), None, [], [], [], "", {}, "youtube")
+    real = {
+        "kind": "external",
+        "track_id": None,
+        "title": "Медведица",
+        "artist": "Мумий Тролль",
+        "reason": "есть",
+    }
+    fake = {
+        "kind": "external",
+        "track_id": None,
+        "title": "Adagio in G minor",
+        "artist": "Томас Лоу",
+        "reason": "выдумано",
+    }
+    library = {
+        ("Мумий Тролль", "Медведица"): LibraryTrack(
+            "Медведица", "Mumiy Troll", "Морская", 200_000, "https://cdn/x.jpg", "deezer"
+        ),
+        ("Томас Лоу", "Adagio in G minor"): None,
+    }
+    result = validate_suggestions(reply_with(real, fake), context, library)
+    assert len(result.suggestions) == 1
+    kept = result.suggestions[0]
+    assert kept.kind == "external"
+    # The artist stays as written when the library only transliterates it.
+    assert (kept.artist, kept.title, kept.cover_url) == (
+        "Мумий Тролль",
+        "Медведица",
+        "https://cdn/x.jpg",
+    )
+
+
+async def test_library_lookups_run_in_parallel_within_a_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import time
+
+    from app.services import dj
+
+    def slow(artist: str, title: str) -> None:
+        time.sleep(0.3 if artist != "медленный" else 3)
+
+    monkeypatch.setattr(dj, "lookup", slow)
+    started = time.monotonic()
+    found = await dj.confirm([("a", "1"), ("b", "2"), ("медленный", "3")], budget=1)
+    assert time.monotonic() - started < 1.5
+    assert found == {("a", "1"): None, ("b", "2"): None, ("медленный", "3"): None}
+
+
+def test_names_compare_across_alphabets() -> None:
+    from app.services.music_library import matches, normalize
+
+    assert normalize("Кино") == normalize("Kino")
+    assert matches("Мумий Тролль", "Медведица", "Mumiy Troll", "Медведица")
+    assert matches("Звери", "До скорой встречи", "Звери", "До скорой встречи!")
+    assert not matches("Томас Лоу", "Adagio in G minor", "Tomaso Albinoni", "Adagio in G Minor")

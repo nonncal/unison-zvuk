@@ -96,6 +96,7 @@ export type Kind1 = "external";
 export type Title2 = string;
 export type Artist2 = string;
 export type Reason1 = string;
+export type Coverurl = string | null;
 export type Displayname2 = string;
 export type Title3 = string;
 export type Capacity = number;
@@ -441,7 +442,7 @@ export type Durationms1 = number | null;
 export type Status5 = "uploading" | "processing" | "ready" | "failed";
 export type Errorcode = string | null;
 export type Mediaversion3 = string | null;
-export type Coverurl = string | null;
+export type Coverurl1 = string | null;
 export type Lyricsurl = string | null;
 export type Sourceuri = string | null;
 export type Licenseid = string | null;
@@ -566,6 +567,7 @@ export interface DJExternalTrack {
   title: Title2;
   artist: Artist2;
   reason: Reason1;
+  coverUrl?: Coverurl;
 }
 export interface CreateRoom {
   displayName: Displayname2;
@@ -730,7 +732,7 @@ export interface Track {
   status: Status5;
   errorCode?: Errorcode;
   mediaVersion?: Mediaversion3;
-  coverUrl?: Coverurl;
+  coverUrl?: Coverurl1;
   lyricsUrl?: Lyricsurl;
   sourceUri?: Sourceuri;
   licenseId?: Licenseid;

@@ -263,6 +263,18 @@
         "reason": {
           "title": "Reason",
           "type": "string"
+        },
+        "coverUrl": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Coverurl"
         }
       },
       "required": [
