@@ -329,6 +329,8 @@ class Manager:
             async with self.resources.sessions.begin() as db:
                 room, _ = await self.current(db, connection)
                 ready = self.all_ready(await self.rooms.snapshot(db, room))
+                before = await db.get(dbm.PlaybackState, room.id)
+                previous_media = (before.track_id, before.media_version) if before else None
                 recent_rtts = [
                     c.rtt_ms
                     for c in self.connections.values()
@@ -345,7 +347,16 @@ class Manager:
                     ready,
                     recent_rtts,
                 )
-                if isinstance(command, ws.SelectTrack):
+                after = await db.get(dbm.PlaybackState, room.id)
+                if after is not None:
+                    await db.refresh(after)
+                same_media = after is not None and previous_media == (
+                    after.track_id,
+                    after.media_version,
+                )
+                # Re-selecting the loaded track keeps everyone's buffer, so readiness stays valid;
+                # clients would not report it again for audio they already hold.
+                if isinstance(command, ws.SelectTrack) and not same_media:
                     for participant_connection in self.connections.values():
                         if participant_connection.room_id == room.id:
                             participant_connection.readiness = None

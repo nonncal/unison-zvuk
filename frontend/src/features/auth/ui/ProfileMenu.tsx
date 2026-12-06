@@ -105,7 +105,13 @@ function Credentials({
   )
 }
 
-function ListeningHistory() {
+/** Sign-in and registration form for pages that need an account, like the personal space. */
+export function SignInForm({ onDone }: { onDone?: () => void }) {
+  const [mode, setMode] = useState<FormMode>('login')
+  return <Credentials mode={mode} changeMode={setMode} onDone={onDone ?? (() => undefined)} />
+}
+
+export function ListeningHistory() {
   const query = useListeningHistoryQuery(undefined, { refetchOnMountOrArgChange: true })
   if (query.isLoading) return <p role="status">Загружаем историю…</p>
   if (query.isError) return <p role="alert">Не удалось загрузить историю.</p>
@@ -169,6 +175,9 @@ export function ProfileMenu() {
                 <strong>{user.displayName}</strong>
                 <span>{user.email}</span>
               </div>
+              <Link className="button button-primary" to="/account" onClick={() => setDialog(null)}>
+                Личный кабинет
+              </Link>
               <Link
                 className="button button-secondary"
                 to="/#my-rooms"

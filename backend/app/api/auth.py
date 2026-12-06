@@ -3,7 +3,7 @@ from uuid import UUID
 
 from anyio import to_thread
 from fastapi import APIRouter, BackgroundTasks, Request, Response
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from app.api.rooms import Database, actor_session, services
@@ -191,7 +191,9 @@ async def delete_account(
 ) -> None:
     session = await actor_session(request, db, mutation=True, lock=False)
     _, security, _, _ = services(request)
-    user = await db.get(dbm.User, session.user_id) if session.user_id else None
+    user = (
+        await db.get(dbm.User, session.user_id, with_for_update=True) if session.user_id else None
+    )
     if user is None:
         raise DomainError("ACCOUNT_REQUIRED", "Войдите, чтобы удалить аккаунт", 403)
     await limit_auth(request, "delete", user.email, 5)
@@ -211,6 +213,9 @@ async def delete_account(
             .returning(dbm.Session.id)
         )
     ).all()
+    await db.execute(
+        delete(dbm.Track).where(dbm.Track.user_id == user.id, dbm.Track.scope == "library")
+    )
     await db.delete(user)
     response.delete_cookie(security.settings.session_cookie, secure=security.settings.cookie_secure)
     tasks.add_task(stop_sockets, request, dict.fromkeys(session_ids))

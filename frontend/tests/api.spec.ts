@@ -6,6 +6,7 @@ import {
   media,
   close,
   instrument,
+  uploaded,
   type InstrumentedWindow,
 } from './api-support'
 test.beforeEach(async ({ request }) => {
@@ -21,7 +22,7 @@ test('independent sessions play actual S3 audio, pause, seek and transfer host',
   try {
     await expect(page.getByText('Аня', { exact: true })).toBeVisible()
     await select(page)
-    await expect(g.page.getByRole('heading', { name: 'К Элизе', exact: true })).toBeVisible()
+    await expect(g.page.getByRole('heading', { name: 'demo-1', exact: true })).toBeVisible()
     await expect.poll(async () => (await media(g.page)).ready).toBeGreaterThanOrEqual(2)
     await page.getByRole('button', { name: 'Воспроизвести для всех' }).click()
     await expect.poll(async () => (await media(g.page)).position).toBeGreaterThan(1500)
@@ -46,7 +47,7 @@ test('independent sessions play actual S3 audio, pause, seek and transfer host',
     await g.page.getByRole('button', { name: 'Выключить звук у меня' }).click()
     await expect(page.getByRole('button', { name: 'Выключить звук у меня' })).toBeVisible()
     await page.getByRole('button', { name: 'Выйти из комнаты' }).click()
-    await expect(g.page.getByRole('button', { name: 'Открыть подборку' })).toBeVisible()
+    await expect(g.page.getByRole('button', { name: 'Треки комнаты' })).toBeVisible()
     await close(g.page)
   } finally {
     await g.ctx.close()
@@ -65,7 +66,7 @@ test('late join, capacity and refresh preserve server membership', async ({ page
     await p.goto(invite)
     await expect(p.getByText('Комната уже заполнена. Здесь могут слушать двое.')).toBeVisible()
     await g.page.reload()
-    await expect(g.page.getByRole('heading', { name: 'К Элизе', exact: true })).toBeVisible()
+    await expect(g.page.getByRole('heading', { name: 'demo-1', exact: true })).toBeVisible()
     await expect(page.getByText('Аня', { exact: true })).toHaveCount(1)
     await close(page)
   } finally {
@@ -79,7 +80,7 @@ test('new tab replaces same cookie session and stops the old player', async ({ p
   const replacement = await context.newPage()
   await instrument(replacement)
   await replacement.goto(page.url())
-  await expect(replacement.getByRole('heading', { name: 'К Элизе', exact: true })).toBeVisible()
+  await expect(replacement.getByRole('heading', { name: 'demo-1', exact: true })).toBeVisible()
   await expect(page.getByText('Комната открыта в другой вкладке.', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Воспроизвести для всех' })).toBeDisabled()
   await expect.poll(async () => (await media(page)).paused).toBe(true)
@@ -103,11 +104,7 @@ test('upload passes signed PUT and worker processing before both can listen', as
   try {
     await page.getByRole('button', { name: 'Загрузить файл' }).click()
     await page.getByLabel('Выберите аудиофайл').setInputFiles('tests/fixtures/demo-1.wav')
-    await expect(page.getByRole('dialog').getByRole('status')).toContainText(
-      'Композиция добавлена',
-      { timeout: 90000 },
-    )
-    await page.getByRole('button', { name: 'Закрыть окно' }).click()
+    await uploaded(page)
     await select(page, 'demo-1')
     await expect(g.page.getByRole('heading', { name: 'demo-1', exact: true })).toBeVisible()
     await page.getByLabel('Файл обложки').setInputFiles({
@@ -151,11 +148,7 @@ for (const format of ['mp3', 'm4a'])
       await page
         .getByLabel('Выберите аудиофайл')
         .setInputFiles(`tests/fixtures/embedded-cover.${format}`)
-      await expect(page.getByRole('dialog').getByRole('status')).toContainText(
-        'Композиция добавлена',
-        { timeout: 90000 },
-      )
-      await page.getByRole('button', { name: 'Закрыть окно' }).click()
+      await uploaded(page)
       await select(page, 'Embedded cover test')
       for (const listener of [page, g.page]) {
         const cover = listener.getByRole('img', { name: 'Обложка: Embedded cover test' })

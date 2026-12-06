@@ -135,6 +135,40 @@ export function useRoomPage() {
       setBusy(false)
     }
   }
+  /** A freshly added song goes straight to the room: it plays next or becomes current. */
+  async function placeTrack(trackId: string) {
+    setDialog(null)
+    // The player looks the track up in this list, so it must be fresh before selecting.
+    await reloadTracks()
+    const current = store.getState().room.snapshot
+    if (!current || !transport.current) return
+    try {
+      if (!current.playback.trackId) {
+        await transport.current.send(
+          { type: 'playback.select', payload: { trackId } },
+          current.playback.playbackRevision,
+        )
+        toast.show({
+          title: 'Песня готова',
+          text: 'Нажмите «Воспроизвести», и она зазвучит у всех.',
+        })
+      } else if (gateway.mode === 'api') {
+        dispatch(
+          roomActions.received(
+            await roomApi.player(roomId, {
+              action: 'add',
+              trackId,
+              expectedPlaybackRevision: current.playback.playbackRevision,
+            }),
+          ),
+        )
+        toast.show({ title: 'Песня добавлена в очередь' })
+      }
+    } catch (error) {
+      dispatch(roomActions.error(`Песня в комнате, но не попала в очередь. ${errorMessage(error)}`))
+      transport.current?.snapshot()
+    }
+  }
   const react = (emoji: ReactionEmoji) => {
     try {
       transport.current?.react?.(emoji)
@@ -280,6 +314,7 @@ export function useRoomPage() {
     selected,
     host,
     reloadTracks,
+    placeTrack,
     command,
     controlsDisabled,
     unlock,

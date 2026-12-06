@@ -9,7 +9,7 @@ from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.contracts import models as wire
@@ -153,7 +153,7 @@ async def load_context(
             select(dbm.Track)
             .where(
                 dbm.Track.status == "ready",
-                or_(dbm.Track.room_id == room.id, dbm.Track.scope == "catalog"),
+                dbm.Track.room_id == room.id,
             )
             .order_by(
                 dbm.Track.id.in_(priority).desc(),

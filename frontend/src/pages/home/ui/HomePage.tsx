@@ -49,8 +49,8 @@ export function Home() {
           <div className="hero-scene" aria-hidden="true">
             <Cover />
             <div className="scene-track">
-              <span>К Элизе</span>
-              <small>Людвиг ван Бетховен</small>
+              <span>Тот самый припев</span>
+              <small>Ваш трек</small>
             </div>
             <div className="scene-timeline">
               <div />
@@ -85,7 +85,10 @@ export function Home() {
             </li>
             <li>
               <h3>Включите песню</h3>
-              <p>Выберите трек из подборки или загрузите свой файл. Звучит у всех одновременно.</p>
+              <p>
+                Загрузите свой файл или добавьте песню по ссылке. Звучит у всех одновременно, а с
+                аккаунтом треки сохраняются в личном кабинете.
+              </p>
             </li>
           </ol>
         </section>
@@ -93,7 +96,7 @@ export function Home() {
       <footer className="site-footer">
         <Brand />
         <span>Слушаем вместе</span>
-        <span>Демо-треки созданы командой, лицензия CC0</span>
+        <span>Музыку добавляют сами слушатели</span>
       </footer>
       {create && (
         <CreateRoomDialog onClose={() => setCreate(false)} onUnlock={() => audioEngine.unlock()} />

@@ -82,6 +82,6 @@ export async function requestModel<K extends keyof HTTPModels>(
 export const baseApi = createApi({
   reducerPath: 'httpApi',
   baseQuery: fakeBaseQuery<{ message: string }>(),
-  tagTypes: ['RoomTracks', 'Account', 'AccountHistory'],
+  tagTypes: ['RoomTracks', 'Account', 'AccountHistory', 'Library'],
   endpoints: () => ({}),
 })

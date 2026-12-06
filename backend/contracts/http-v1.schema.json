@@ -220,6 +220,84 @@
       "title": "AccountHistory",
       "type": "object"
     },
+    "LibraryTrack": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "artist": {
+          "title": "Artist",
+          "type": "string"
+        },
+        "durationMs": {
+          "anyOf": [
+            {
+              "maximum": 900000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Durationms"
+        },
+        "addedAt": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Addedat",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "artist",
+        "durationMs",
+        "addedAt"
+      ],
+      "title": "LibraryTrack",
+      "type": "object"
+    },
+    "LibraryList": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/LibraryTrack"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "LibraryList",
+      "type": "object"
+    },
+    "AddLibraryTrack": {
+      "additionalProperties": false,
+      "properties": {
+        "trackId": {
+          "format": "uuid",
+          "title": "Trackid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trackId"
+      ],
+      "title": "AddLibraryTrack",
+      "type": "object"
+    },
     "DJRequest": {
       "additionalProperties": false,
       "properties": {
@@ -2385,6 +2463,12 @@
     },
     {
       "$ref": "#/$defs/AccountHistory"
+    },
+    {
+      "$ref": "#/$defs/LibraryList"
+    },
+    {
+      "$ref": "#/$defs/AddLibraryTrack"
     },
     {
       "$ref": "#/$defs/DJRequest"

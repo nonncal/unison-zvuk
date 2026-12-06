@@ -41,6 +41,27 @@ const accountApi = baseApi.injectEndpoints({
       providesTags: ['AccountHistory'],
       keepUnusedDataFor: 0,
     }),
+    myLibrary: build.query<HTTPModels['LibraryList'], void>({
+      async queryFn() {
+        try {
+          return { data: await requestModel('LibraryList', '/library') }
+        } catch (error) {
+          return { error: { message: errorMessage(error) } }
+        }
+      },
+      providesTags: ['Library'],
+    }),
+    forgetTrack: build.mutation<null, string>({
+      async queryFn(trackId) {
+        try {
+          await request<void>(`/library/${trackId}`, { method: 'DELETE' })
+          return { data: null }
+        } catch (error) {
+          return { error: { message: errorMessage(error) } }
+        }
+      },
+      invalidatesTags: (_result, error) => (error ? [] : ['Library']),
+    }),
     signOut: build.mutation<null, void>({
       async queryFn() {
         try {
@@ -51,13 +72,28 @@ const accountApi = baseApi.injectEndpoints({
           return { error: { message: errorMessage(error) } }
         }
       },
-      invalidatesTags: (_result, error) => (error ? [] : ['Account', 'AccountHistory']),
+      invalidatesTags: (_result, error) => (error ? [] : ['Account', 'AccountHistory', 'Library']),
     }),
   }),
 })
 
-export const { useListeningHistoryQuery, useSignOutMutation } = accountApi
-export const refreshAccount = () => accountApi.util.invalidateTags(['Account', 'AccountHistory'])
+export const {
+  useListeningHistoryQuery,
+  useSignOutMutation,
+  useMyLibraryQuery,
+  useForgetTrackMutation,
+} = accountApi
+export const refreshAccount = () =>
+  accountApi.util.invalidateTags(['Account', 'AccountHistory', 'Library'])
+export const refreshLibrary = () => accountApi.util.invalidateTags(['Library'])
+
+/** Put a track from the listener's library into the room; returns the room's copy. */
+export async function addLibraryTrack(roomId: string, trackId: string) {
+  return requestModel('Track', `/rooms/${roomId}/library-tracks`, {
+    method: 'POST',
+    body: JSON.stringify({ trackId }),
+  })
+}
 
 export function useAccount() {
   return accountApi.useAccountQuery(undefined, { skip: appMode !== 'api' })

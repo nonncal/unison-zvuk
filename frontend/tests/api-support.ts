@@ -42,7 +42,9 @@ export async function create(page: Page) {
   await page.goto('/')
   await expect(page.getByText('Локальная демоверсия', { exact: false })).toHaveCount(0)
   await page.getByRole('button', { name: 'Создать комнату', exact: true }).click()
-  await page.getByLabel('Как вас зовут').fill('Кирилл')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  const name = page.getByLabel('Как вас зовут')
+  if (await name.isVisible()) await name.fill('Кирилл')
   for (let attempt = 0; attempt < 2; attempt++) {
     const [response] = await Promise.all([
       page.waitForResponse(
@@ -79,9 +81,49 @@ export async function guest(browser: Browser, invite: string, name = 'Аня', c
   await expect(page).toHaveURL(/\/room\//)
   return { ctx, page }
 }
-export async function select(page: Page, title = 'К Элизе') {
-  await page.getByRole('button', { name: 'Открыть подборку' }).click()
-  await page.getByRole('button', { name: `Выбрать ${title}`, exact: true }).click()
+const fixtures: Record<string, string> = {
+  'demo-1': 'tests/fixtures/demo-1.wav',
+  'demo-2': 'tests/fixtures/demo-2.wav',
+  'Tone with lyrics': 'tests/fixtures/tone-with-lyrics.mp3',
+}
+/** The upload dialog closes by itself once the song is ready and placed in the room. */
+export async function uploaded(page: Page) {
+  await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 90000 })
+}
+/** Rooms start empty, so tests bring their own audio the way a listener would. */
+export async function upload(page: Page, title = 'demo-1') {
+  await page.getByRole('button', { name: 'Загрузить файл' }).first().click()
+  await page.getByLabel('Выберите аудиофайл').setInputFiles(fixtures[title])
+  await uploaded(page)
+}
+/** Upload a song with an .lrc file, the way a listener brings karaoke lyrics. */
+export async function uploadWithLyrics(page: Page, lrc: string, title = 'demo-1') {
+  await page.getByRole('button', { name: 'Загрузить файл' }).first().click()
+  await page.getByLabel('Файл с текстом песни').setInputFiles({
+    name: 'song.lrc',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(lrc, 'utf-8'),
+  })
+  await page.getByLabel('Выберите аудиофайл').setInputFiles(fixtures[title])
+  await uploaded(page)
+}
+/** Upload each song and put it into the shared queue. */
+export async function fillQueue(page: Page, titles: string[]) {
+  for (const title of titles) {
+    await upload(page, title)
+    await expect(page.locator('.queue-track', { hasText: title })).toHaveCount(1)
+  }
+  await expect(page.locator('.queue-list li')).toHaveCount(titles.length)
+}
+export async function select(page: Page, title = 'demo-1') {
+  await page.getByRole('button', { name: 'Треки комнаты' }).click()
+  const choose = page.getByRole('button', { name: `Выбрать ${title}`, exact: true })
+  if (!(await choose.isVisible().catch(() => false)) && fixtures[title]) {
+    await page.getByRole('button', { name: 'Закрыть окно' }).click()
+    await upload(page, title)
+    await page.getByRole('button', { name: 'Треки комнаты' }).click()
+  }
+  await choose.click()
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Воспроизвести для всех' })).toBeEnabled()
   await waitReady(page)

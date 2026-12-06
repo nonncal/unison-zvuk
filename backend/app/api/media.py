@@ -195,3 +195,37 @@ async def playback_url(
         checksum=asset.checksum,
         content_type=asset.content_type,
     )
+
+
+async def account(request: Request, db: Database, *, mutation: bool = False) -> UUID:
+    session = await actor_session(request, db, mutation=mutation, lock=False)
+    if session.user_id is None:
+        raise DomainError("ACCOUNT_REQUIRED", "Войдите, чтобы пользоваться библиотекой", 403)
+    return session.user_id
+
+
+@router.get("/library", response_model=wire.LibraryList)
+async def library(request: Request, db: Database) -> wire.LibraryList:
+    """Tracks the signed-in listener uploaded or imported; they outlive the rooms."""
+    return await media(request).library(db, await account(request, db))
+
+
+@router.delete("/library/{track_id}", status_code=204, response_class=Response)
+async def forget_track(request: Request, db: Database, track_id: UUID) -> Response:
+    await media(request).forget(db, await account(request, db, mutation=True), track_id)
+    return Response(status_code=204)
+
+
+@router.post("/rooms/{room_id}/library-tracks", status_code=201, response_model=wire.Track)
+async def add_library_track(
+    request: Request, db: Database, room_id: UUID, payload: wire.AddLibraryTrack
+) -> wire.Track:
+    session = await actor_session(request, db, mutation=True)
+    if session.user_id is None:
+        raise DomainError("ACCOUNT_REQUIRED", "Войдите, чтобы добавлять треки из библиотеки", 403)
+    service = media(request)
+    room = await service.rooms.room(db, room_id)
+    actor = await service.rooms.member(db, room, session.id)
+    editor(room, actor)
+    service.rooms.active(room)
+    return await service.add_from_library(db, room, session.user_id, payload.track_id)

@@ -66,7 +66,7 @@ export function TrackSuggestions({
             <option value="">Выберите песню</option>
             {available.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.title} — {t.artist}
+                {t.artist ? `${t.title} — ${t.artist}` : t.title}
               </option>
             ))}
           </select>

@@ -432,6 +432,22 @@ class TrackList(WireModel):
     next_cursor: UUID | None = None
 
 
+class LibraryTrack(WireModel):
+    id: UUID
+    title: StrictStr
+    artist: StrictStr
+    duration_ms: Position | None
+    added_at: Milliseconds
+
+
+class LibraryList(WireModel):
+    items: list[LibraryTrack]
+
+
+class AddLibraryTrack(InputModel):
+    track_id: UUID
+
+
 class ReserveUploadResult(WireModel):
     upload_id: UUID
     upload_url: StrictStr

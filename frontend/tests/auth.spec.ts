@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { close, create, guest, media, select } from './api-support'
+import { close, create, guest, media, select, upload } from './api-support'
 
 test('profile follows the room session and remembers rooms and playback across browsers', async ({
   page,
@@ -43,7 +43,7 @@ test('profile follows the room session and remembers rooms and playback across b
     await login.getByRole('button', { name: 'Войти', exact: true }).click()
     await otherPage.getByRole('button', { name: 'Профиль — Маша Ведущая' }).click()
     await login.getByRole('button', { name: 'История прослушивания' }).click()
-    await expect(login.getByText('К Элизе', { exact: true })).toBeVisible()
+    await expect(login.getByText('demo-1', { exact: true })).toBeVisible()
     await login.getByRole('button', { name: 'Закрыть окно' }).click()
     await otherPage.getByRole('region', { name: 'Ваши комнаты' }).getByRole('link').click()
     await expect(otherPage).toHaveURL(roomUrl)
@@ -59,12 +59,14 @@ test('the DJ imports an external recommendation and adds the resulting track to 
   page,
 }) => {
   await create(page)
+  await upload(page)
   const roomId = new URL(page.url()).pathname.split('/').at(-1)
   const response = await page.request.get(`/api/v1/rooms/${roomId}/tracks`)
   const catalog = (await response.json()) as { items: { id: string; title: string }[] }
-  const track = catalog.items.find((item) => item.title === 'К Элизе')
+  const track = catalog.items.find((item) => item.title === 'demo-1')
   expect(track).toBeDefined()
-  const remove = page.getByRole('button', { name: 'Убрать К Элизе', exact: true })
+  const remove = page.getByRole('button', { name: 'Убрать demo-1', exact: true })
+  // A fresh upload lands in the queue on its own; clear it so the DJ can add it back.
   await remove.click()
   await expect(remove).toHaveCount(0)
   await page.route('**/api/v1/rooms/*/dj', (route) =>
@@ -95,4 +97,41 @@ test('the DJ imports an external recommendation and adds the resulting track to 
   await expect(page.getByText('Песня добавлена в очередь.', { exact: true })).toBeVisible()
   await expect(remove).toBeVisible()
   await close(page)
+})
+
+test('signed-in listener keeps uploads in the personal space and reuses them in a new room', async ({
+  page,
+}) => {
+  const email = `unison-${randomUUID()}@example.com`
+  await create(page)
+  await page.getByRole('button', { name: 'Войти в аккаунт' }).click()
+  await page.getByRole('button', { name: 'Регистрация', exact: true }).click()
+  const form = page.getByRole('dialog')
+  await form.getByLabel('Имя в комнате').fill('Лена')
+  await form.getByLabel('Email').fill(email)
+  await form.getByLabel('Пароль').fill('browser-test-only-42')
+  await form.getByRole('button', { name: 'Зарегистрироваться' }).click()
+  await expect(page.getByRole('button', { name: 'Профиль — Лена' })).toBeVisible()
+  await upload(page)
+  await close(page)
+
+  await page.goto('/account')
+  await expect(page.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible()
+  const saved = page.getByRole('region', { name: 'Мои треки' })
+  await expect(saved.getByText('demo-1', { exact: true })).toBeVisible()
+
+  await create(page)
+  await page.getByRole('button', { name: 'Треки комнаты' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('В комнате пока нет треков')
+  // One click: the saved song lands in the room and becomes the current track.
+  await dialog.getByRole('button', { name: 'Добавить в комнату demo-1' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'demo-1', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Воспроизвести для всех' }).click()
+  await expect.poll(async () => (await media(page)).position).toBeGreaterThan(1000)
+
+  await page.goto('/account')
+  await page.getByRole('button', { name: 'Удалить из библиотеки demo-1' }).click()
+  await expect(saved.getByText('demo-1', { exact: true })).toHaveCount(0)
 })

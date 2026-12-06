@@ -207,19 +207,7 @@ class Rooms:
             title=payload.title,
             capacity=payload.capacity,
             moderated=payload.moderated,
-            playlist={
-                "trackIds": [
-                    str(i)
-                    for i in (
-                        await db.scalars(
-                            select(dbm.Track.id)
-                            .where(dbm.Track.scope == "catalog", dbm.Track.status == "ready")
-                            .order_by(dbm.Track.title)
-                            .limit(100)
-                        )
-                    ).all()
-                ]
-            },
+            playlist={"trackIds": []},
             host_participant_id=None,
             invite_token_hash=self.security.digest("invite", token),
             invite_token_encrypted=self.security.encrypt(token),

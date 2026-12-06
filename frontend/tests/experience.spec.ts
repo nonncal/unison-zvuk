@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { create, guest } from './api-support'
+import { create, fillQueue, guest, select } from './api-support'
 test.beforeEach(async ({ request }) =>
   expect((await request.get('/health/ready')).status()).toBe(200),
 )
@@ -39,25 +39,24 @@ test('a queue track is grabbed and dropped anywhere, by pointer and by keyboard'
   page,
 }) => {
   await create(page)
+  await fillQueue(page, ['demo-1', 'demo-2', 'Tone with lyrics'])
   const titles = () => page.locator('.queue-list .queue-track strong').allInnerTexts()
-  await expect.poll(async () => (await titles()).length).toBeGreaterThan(3)
   // Rows settle once covers and titles have loaded.
-  await expect(page.locator('.queue-list li')).toHaveCount(9)
   await page.waitForTimeout(1000)
   const before = await titles()
   const rows = page.locator('.queue-list li')
   const from = (await rows.nth(0).boundingBox())!,
-    to = (await rows.nth(3).boundingBox())!
+    to = (await rows.nth(2).boundingBox())!
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
   await page.mouse.down()
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 30, { steps: 4 })
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2 + 8, { steps: 10 })
   await page.mouse.up()
-  const expected = [...before.slice(1, 4), before[0], ...before.slice(4)]
+  const expected = [...before.slice(1, 3), before[0]]
   await expect.poll(titles).toEqual(expected)
   await page.reload()
   await expect.poll(titles).toEqual(expected)
-  const grip = page.locator('.queue-grip').nth(3)
+  const grip = page.locator('.queue-grip').nth(2)
   await expect(grip).toBeEnabled()
   await grip.focus()
   await page.keyboard.press('Space')
@@ -65,21 +64,20 @@ test('a queue track is grabbed and dropped anywhere, by pointer and by keyboard'
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('Space')
   const keyed = [...expected]
-  keyed.splice(1, 0, keyed.splice(3, 1)[0])
+  keyed.splice(0, 0, keyed.splice(2, 1)[0])
   await expect.poll(titles).toEqual(keyed)
 })
 test('clicking a song in the queue starts it for the room', async ({ page }) => {
   await create(page)
-  await expect(page.locator('.queue-list li')).toHaveCount(9)
+  await fillQueue(page, ['demo-1', 'demo-2'])
   await page.waitForTimeout(800)
-  await page.locator('.queue-track', { hasText: 'К Элизе' }).click()
-  await expect(page.getByRole('heading', { name: 'К Элизе', exact: true })).toBeVisible()
-  await expect(page.locator('.queue-list li.queue-current')).toContainText('К Элизе')
+  await page.locator('.queue-track', { hasText: 'demo-1' }).click()
+  await expect(page.getByRole('heading', { name: 'demo-1', exact: true })).toBeVisible()
+  await expect(page.locator('.queue-list li.queue-current')).toContainText('demo-1')
 })
 test('listener dots sit on the seek line next to the playhead', async ({ page }) => {
   await create(page)
-  await page.getByRole('button', { name: 'Открыть подборку' }).click()
-  await page.getByRole('button', { name: 'Выбрать К Элизе', exact: true }).click()
+  await select(page)
   const track = page.locator('input[type="range"][aria-label="Общая позиция композиции"]')
   const dot = page.locator('.sync-mark').first()
   await expect(dot).toBeVisible()

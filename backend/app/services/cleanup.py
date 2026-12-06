@@ -10,7 +10,7 @@ from uuid import UUID
 if TYPE_CHECKING:
     from mypy_boto3_s3.type_defs import ListObjectsV2RequestTypeDef
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 
 from app.config import Settings
 from app.db import models as dbm
@@ -91,6 +91,30 @@ class Cleanup:
                 ):
                     continue
                 prefix = f"rooms/{room.id}/"
+                # Tracks added by signed-in listeners move to their library instead of
+                # disappearing with the room; their audio stays in storage.
+                # Lock the owners so a parallel account deletion cannot leave an ownerless row.
+                owners = (
+                    await db.scalars(
+                        select(dbm.User.id)
+                        .where(
+                            dbm.User.id.in_(
+                                select(dbm.Track.user_id).where(dbm.Track.room_id == room.id)
+                            )
+                        )
+                        .with_for_update(read=True)
+                    )
+                ).all()
+                if owners:
+                    await db.execute(
+                        update(dbm.Track)
+                        .where(
+                            dbm.Track.room_id == room.id,
+                            dbm.Track.user_id.in_(owners),
+                            dbm.Track.status == "ready",
+                        )
+                        .values(scope="library", room_id=None)
+                    )
                 protected = set(
                     (
                         await db.scalars(
@@ -102,7 +126,7 @@ class Cleanup:
                                     dbm.Track.playback_asset_id == dbm.Asset.id,
                                 ),
                             )
-                            .where(dbm.Track.scope == "catalog")
+                            .where(or_(dbm.Track.room_id.is_(None), dbm.Track.room_id != room.id))
                         )
                     ).all()
                 )

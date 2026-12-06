@@ -14,6 +14,8 @@ from app.services.storage import Storage
 
 # Imports reserve quota before the real size is known; the worker stores the actual size.
 IMPORT_SIZE_ESTIMATE = 8 * 1024 * 1024
+LIBRARY_LIMIT = 500
+ROOM_TRACK_LIMIT = 100
 
 
 class Media:
@@ -103,6 +105,7 @@ class Media:
             id=track_id,
             room_id=room.id,
             scope="room",
+            user_id=actor.user_id,
             title=("Песня по ссылке" if link else payload.query)[:200],
             artist="",
             status="uploading",
@@ -169,6 +172,7 @@ class Media:
             id=track_id,
             room_id=room.id,
             scope="room",
+            user_id=actor.user_id,
             title=PurePath(payload.file_name).stem[:200],
             artist="",
             status="uploading",
@@ -277,14 +281,10 @@ class Media:
     async def list_tracks(
         self, db: AsyncSession, room_id: UUID | None, query: str, cursor: UUID | None, limit: int
     ) -> wire.TrackList:
-        scope = (
-            dbm.Track.scope == "catalog"
-            if room_id is None
-            else or_(dbm.Track.scope == "catalog", dbm.Track.room_id == room_id)
-        )
-        statement = select(dbm.Track).where(scope)
+        # Rooms start empty: listeners bring their own tracks, there is no built-in catalog.
         if room_id is None:
-            statement = statement.where(dbm.Track.status == "ready")
+            return wire.TrackList(items=[])
+        statement = select(dbm.Track).where(dbm.Track.room_id == room_id)
         if query:
             statement = statement.where(
                 or_(
@@ -299,3 +299,95 @@ class Media:
         return wire.TrackList(
             items=items, next_cursor=rows[limit - 1].id if len(rows) > limit else None
         )
+
+    async def library(self, db: AsyncSession, user_id: UUID) -> wire.LibraryList:
+        rows = (
+            await db.scalars(
+                select(dbm.Track)
+                .where(
+                    dbm.Track.user_id == user_id,
+                    dbm.Track.status == "ready",
+                    dbm.Track.scope.in_(("room", "library")),
+                )
+                .order_by(dbm.Track.created_at.desc(), dbm.Track.id)
+                .limit(LIBRARY_LIMIT)
+            )
+        ).all()
+        return wire.LibraryList(
+            items=[
+                wire.LibraryTrack(
+                    id=track.id,
+                    title=track.title,
+                    artist=track.artist,
+                    duration_ms=track.duration_ms,
+                    added_at=milliseconds(track.created_at),
+                )
+                for track in rows
+            ]
+        )
+
+    async def owned(self, db: AsyncSession, user_id: UUID, track_id: UUID) -> dbm.Track:
+        track = await db.scalar(
+            select(dbm.Track).where(
+                dbm.Track.id == track_id,
+                dbm.Track.user_id == user_id,
+                dbm.Track.scope.in_(("room", "library")),
+            )
+        )
+        if track is None:
+            raise DomainError("TRACK_NOT_FOUND", "Трек не найден в вашей библиотеке", 404)
+        return track
+
+    async def add_from_library(
+        self, db: AsyncSession, room: dbm.Room, user_id: UUID, track_id: UUID
+    ) -> wire.Track:
+        """Put a saved track into the room; the room gets its own row over the same audio."""
+        source = await self.owned(db, user_id, track_id)
+        if source.status != "ready" or source.playback_asset_id is None:
+            raise DomainError("TRACK_NOT_READY", "Трек ещё обрабатывается", 409)
+        if source.room_id == room.id:
+            return await self.wire_track(db, source)
+        existing = await db.scalar(
+            select(dbm.Track).where(
+                dbm.Track.room_id == room.id,
+                dbm.Track.playback_asset_id == source.playback_asset_id,
+            )
+        )
+        if existing is not None:
+            return await self.wire_track(db, existing)
+        count = len(
+            (await db.scalars(select(dbm.Track.id).where(dbm.Track.room_id == room.id))).all()
+        )
+        if count >= ROOM_TRACK_LIMIT:
+            raise DomainError("FILE_COUNT_LIMIT", "В комнате уже слишком много треков")
+        track = dbm.Track(
+            id=uuid4(),
+            room_id=room.id,
+            scope="room",
+            title=source.title,
+            artist=source.artist,
+            duration_ms=source.duration_ms,
+            source_asset_id=source.source_asset_id,
+            playback_asset_id=source.playback_asset_id,
+            status="ready",
+            cover_data=source.cover_data,
+            cover_version=source.cover_version,
+            lyrics=source.lyrics,
+            lyrics_version=source.lyrics_version,
+            source_uri=source.source_uri,
+            license_id=source.license_id,
+            license_uri=source.license_uri,
+        )
+        db.add(track)
+        await db.flush()
+        await self.emit_track(db, track)
+        return await self.wire_track(db, track)
+
+    async def forget(self, db: AsyncSession, user_id: UUID, track_id: UUID) -> None:
+        track = await self.owned(db, user_id, track_id)
+        if track.scope == "library":
+            await db.delete(track)
+        else:
+            # Still playing in an open room: keep it there, just drop it from the library.
+            track.user_id = None
+        await db.flush()

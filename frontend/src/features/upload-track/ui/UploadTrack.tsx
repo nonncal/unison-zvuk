@@ -3,7 +3,14 @@ import { FileAudio, UploadCloud, X } from 'lucide-react'
 import { gateway } from '@/entities/room'
 import { lyricsApi } from '@/entities/track'
 import { errorMessage } from '@/shared/lib/errors'
-export function Upload({ roomId, onDone }: { roomId: string; onDone: () => void }) {
+export function Upload({
+  roomId,
+  onDone,
+}: {
+  roomId: string
+  /** Called with the new track id once it is ready; without an id when only lyrics changed. */
+  onDone: (trackId?: string) => void
+}) {
   const [stage, setStage] = useState<'idle' | 'sending' | 'processing' | 'done'>('idle'),
     [progress, setProgress] = useState(0),
     [error, setError] = useState(''),
@@ -55,7 +62,7 @@ export function Upload({ roomId, onDone }: { roomId: string; onDone: () => void 
       // The lyrics file may have been picked while the audio was still uploading.
       if (lyricsRef.current && gateway.mode === 'api') await saveLyrics(track.id, lyricsRef.current)
       setStage('done')
-      onDone()
+      onDone(track.id)
     } catch (e) {
       if (!(e instanceof DOMException && e.name === 'AbortError')) setError(errorMessage(e))
       setStage('idle')
@@ -140,7 +147,7 @@ export function Upload({ roomId, onDone }: { roomId: string; onDone: () => void 
             <strong title={name}>{name}</strong>
             <span role="status">
               {stage === 'done'
-                ? 'Композиция добавлена в подборку'
+                ? 'Композиция добавлена в комнату'
                 : stage === 'processing'
                   ? 'Обрабатываем аудио…'
                   : stage === 'sending'

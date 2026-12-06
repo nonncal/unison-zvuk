@@ -40,7 +40,7 @@ import { Cover } from '@/shared/ui/Cover'
 import { ThemeToggle } from '@/shared/ui/ThemeToggle'
 import { Dialog } from '@/shared/ui/Dialog'
 import { ModeNotice } from '@/shared/ui/ModeNotice'
-import { Library } from '@/features/select-track'
+import { Library, SavedTracks } from '@/features/select-track'
 import { Upload } from '@/features/upload-track'
 import { ImportSong } from '@/features/import-song'
 import { BattlePanel, StartBattle } from '@/features/karaoke-battle'
@@ -80,6 +80,7 @@ export function Room() {
     selected,
     host,
     reloadTracks,
+    placeTrack,
     command,
     controlsDisabled,
     unlock,
@@ -349,7 +350,7 @@ export function Room() {
                   onClick={() => setDialog('library')}
                 >
                   <Music2 size={18} />
-                  Открыть подборку
+                  Треки комнаты
                 </button>
                 <button
                   className="button button-secondary"
@@ -496,10 +497,24 @@ export function Room() {
         <RoomSettings snapshot={snapshot} onClose={() => setDialog(null)} onSnapshot={received} />
       )}
       {dialog === 'library' && (
-        <Dialog title="Подборка" wide onClose={() => setDialog(null)}>
+        <Dialog title="Треки комнаты" wide onClose={() => setDialog(null)}>
           <Library
             tracks={tracks}
             roomId={roomId}
+            emptyActions={
+              <>
+                <button className="button button-primary" onClick={() => setDialog('upload')}>
+                  <UploadCloud size={18} />
+                  Загрузить файл
+                </button>
+                {gateway.mode === 'api' && (
+                  <button className="button button-secondary" onClick={() => setDialog('import')}>
+                    <LinkIcon size={18} />
+                    По ссылке или поиску
+                  </button>
+                )}
+              </>
+            }
             onAdd={
               gateway.mode === 'api'
                 ? (track) => void playerAction({ action: 'add', trackId: track.id })
@@ -511,19 +526,26 @@ export function Room() {
               void command({ type: 'playback.select', payload: { trackId: track.id } })
             }}
           />
-          {gateway.mode === 'demo' && (
-            <p className="field-hint">Шесть известных произведений классики в свободных записях.</p>
+          {gateway.mode === 'api' && (
+            <SavedTracks
+              roomId={roomId}
+              onAdded={(trackId) => void placeTrack(trackId)}
+              disabled={busy}
+            />
           )}
         </Dialog>
       )}
       {dialog === 'upload' && (
         <Dialog title="Загрузить свою песню" onClose={() => setDialog(null)}>
-          <Upload roomId={roomId} onDone={reloadTracks} />
+          <Upload
+            roomId={roomId}
+            onDone={(trackId) => (trackId ? void placeTrack(trackId) : void reloadTracks())}
+          />
         </Dialog>
       )}
       {dialog === 'import' && (
         <Dialog title="Песня по ссылке или поиску" onClose={() => setDialog(null)}>
-          <ImportSong roomId={roomId} onDone={() => reloadTracks()} />
+          <ImportSong roomId={roomId} onDone={(track) => void placeTrack(track.id)} />
         </Dialog>
       )}
       {dialog === 'battle' && (

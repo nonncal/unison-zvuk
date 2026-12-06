@@ -2,6 +2,9 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 const Home = lazy(() => import('@/pages/home').then((module) => ({ default: module.Home })))
 const Join = lazy(() => import('@/pages/join').then((module) => ({ default: module.Join })))
+const Account = lazy(() =>
+  import('@/pages/account').then((module) => ({ default: module.Account })),
+)
 const Room = lazy(() => import('@/pages/room').then((module) => ({ default: module.Room })))
 import { Brand } from '@/shared/ui/Brand'
 import { Toaster } from '@/shared/ui/Toaster'
@@ -24,6 +27,7 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/join/:roomId" element={<Join />} />
             <Route path="/room/:roomId" element={<Room />} />
+            <Route path="/account" element={<Account />} />
             <Route
               path="*"
               element={

@@ -30,12 +30,13 @@ export function useListeningRoom(roomId: string, retry: number) {
     [remoteTracks.data, demoTracks],
   )
   const selected = tracks.find((t) => t.id === snapshot?.playback.trackId)
-  const reloadTracks = useCallback(() => {
+  /** Resolves once the fresh list is in the store, so a new track can be played right away. */
+  const reloadTracks = useCallback(async (): Promise<void> => {
     if (appMode === 'api') {
-      void refetch()
+      await refetch()
       return
     }
-    gateway
+    await gateway
       .tracks(roomId)
       .then(setTracks)
       .catch((e) => dispatch(roomActions.error(errorMessage(e))))

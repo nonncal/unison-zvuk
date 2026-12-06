@@ -939,3 +939,22 @@ svg {
   gap: 8px 20px;
   margin-bottom: 14px;
 }
+
+.saved-tracks {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.saved-tracks h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.library-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

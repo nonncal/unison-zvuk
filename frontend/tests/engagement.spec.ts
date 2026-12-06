@@ -33,7 +33,7 @@ test('a rating prompt follows a finished song and the average updates for everyo
   const invite = await create(page)
   const g = await guest(browser, invite, 'Аня')
   try {
-    await select(page, 'К Элизе')
+    await select(page, 'demo-1')
     await page.getByRole('button', { name: 'Воспроизвести для всех' }).click()
     await expect(page.getByRole('button', { name: 'Пауза для всех' })).toBeVisible({
       timeout: 15000,
@@ -42,17 +42,17 @@ test('a rating prompt follows a finished song and the average updates for everyo
     await slider.focus()
     await page.keyboard.press('End')
     const prompt = page.getByRole('complementary', { name: 'Оценка песни' })
-    await expect(prompt).toContainText('Как вам «К Элизе»?')
+    await expect(prompt).toContainText('Как вам «demo-1»?')
     await prompt.getByRole('radio', { name: '5 из 5' }).click()
     await expect(page.getByText('Оценка сохранена')).toBeVisible()
     await expect(prompt).toHaveCount(0)
     const queueBadge = (p: typeof page) =>
-      p.locator('.queue-track', { hasText: 'К Элизе' }).locator('.rating-badge')
+      p.locator('.queue-track', { hasText: 'demo-1' }).locator('.rating-badge')
     await expect(queueBadge(page)).toContainText('5.0')
     await expect(queueBadge(g.page)).toContainText('5.0')
     // The listener heard the same song, so they are asked as well.
     const guestPrompt = g.page.getByRole('complementary', { name: 'Оценка песни' })
-    await expect(guestPrompt).toContainText('К Элизе')
+    await expect(guestPrompt).toContainText('demo-1')
     await guestPrompt.getByRole('radio', { name: '3 из 5' }).click()
     await expect(queueBadge(page)).toContainText('4.0')
     await expect(queueBadge(g.page)).toContainText('4.0')
@@ -61,7 +61,7 @@ test('a rating prompt follows a finished song and the average updates for everyo
       .getByRole('radiogroup', { name: 'Ваша оценка песни' })
       .getByRole('radio', { name: '2 из 5' })
       .click()
-    await expect(page.locator('.now-rating .rating-badge')).toContainText('2.0')
+    await expect(page.locator('.now-rating .rating-badge')).toContainText('2.5')
   } finally {
     await g.ctx.close()
   }

@@ -11,6 +11,7 @@ export function Library({
   busy,
   roomId,
   onAdd,
+  emptyActions,
 }: {
   tracks: Track[]
   selected: string | null
@@ -18,11 +19,22 @@ export function Library({
   roomId?: string
   onAdd?: (track: Track) => void
   busy: boolean
+  emptyActions?: React.ReactNode
 }) {
   const [query, setQuery] = useState('')
   const filtered = tracks.filter((track) =>
     `${track.title} ${track.artist}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
   )
+  if (!tracks.length)
+    return (
+      <div className="library-empty">
+        <p className="dialog-description">
+          В комнате пока нет треков. Загрузите свою песню или добавьте её по ссылке. Она появится у
+          всех участников.
+        </p>
+        {emptyActions && <div className="library-empty-actions">{emptyActions}</div>}
+      </div>
+    )
   return (
     <div>
       <p className="dialog-description">

@@ -16,6 +16,8 @@ MODEL_TYPES: tuple[type[wire.WireModel], ...] = (
     wire.AuthState,
     wire.AuthResult,
     wire.AccountHistory,
+    wire.LibraryList,
+    wire.AddLibraryTrack,
     wire.DJRequest,
     wire.DJResult,
     wire.CreateRoom,

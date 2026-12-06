@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app.config import Settings
-from app.db.models import Asset, Room, Track, Upload
+from app.db.models import Asset, Room, Track, Upload, User
 from app.services.cleanup import Cleanup
 from app.services.storage import Storage
 from tests.integration.test_database import seed_room
@@ -74,6 +74,70 @@ async def test_cleanup_keeps_catalog_and_active_assets(
     listing = await asyncio.to_thread(resources.storage.list_objects_v2, Bucket=resources.bucket)
     remaining = {obj["Key"] for obj in listing.get("Contents", [])}
     assert remaining == {"catalog/demo.mp3", f"rooms/{active_id}/media/demo.mp3"}
+
+
+async def test_closed_room_moves_signed_in_tracks_to_their_library(
+    database: AsyncEngine, storage: Storage, settings: Settings
+) -> None:
+    resources = storage.resources
+    resources.sessions = async_sessionmaker(database, expire_on_commit=False)
+    sessions = resources.sessions
+    async with sessions.begin() as db:
+        room_id, _, _ = await seed_room(db)
+        room = await db.get(Room, room_id)
+        assert room is not None
+        room.status = "closed"
+        room.closed_at = datetime.now(UTC) - timedelta(hours=25)
+        user = User(email=f"{uuid4()}@example.com", display_name="Лена", password_hash="x")
+        db.add(user)
+        await db.flush()
+        tracks = {}
+        for name, owner in (("kept", user.id), ("guest", None)):
+            key = f"rooms/{room_id}/media/{name}.mp3"
+            await asyncio.to_thread(
+                resources.storage.put_object,
+                Bucket=resources.bucket,
+                Key=key,
+                Body=b"test",
+                ContentType="audio/mpeg",
+            )
+            asset = Asset(
+                object_key=key,
+                checksum="a" * 64,
+                content_type="audio/mpeg",
+                size_bytes=4,
+                media_version="v1",
+            )
+            db.add(asset)
+            await db.flush()
+            track = Track(
+                scope="room",
+                room_id=room_id,
+                user_id=owner,
+                title=name,
+                artist="",
+                status="ready",
+                duration_ms=1000,
+                source_asset_id=asset.id,
+                playback_asset_id=asset.id,
+            )
+            db.add(track)
+            await db.flush()
+            tracks[name] = track.id
+    service = Cleanup(resources, settings)
+    await service.sweep()
+    await service.sweep()
+    async with sessions() as db:
+        assert await db.get(Room, room_id) is None
+        kept = await db.get(Track, tracks["kept"])
+        assert kept is not None
+        assert (kept.scope, kept.room_id, kept.user_id) == ("library", None, user.id)
+        assert await db.get(Track, tracks["guest"]) is None
+    listing = await asyncio.to_thread(
+        resources.storage.list_objects_v2, Bucket=resources.bucket, Prefix=f"rooms/{room_id}/"
+    )
+    remaining = {obj["Key"] for obj in listing.get("Contents", [])}
+    assert remaining == {f"rooms/{room_id}/media/kept.mp3"}
 
 
 async def test_abandoned_upload_cleanup_observes_signed_url_expiry(

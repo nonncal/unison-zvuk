@@ -144,7 +144,9 @@ class Track(Base):
     __table_args__ = (
         CheckConstraint("status IN ('uploading','processing','ready','failed')", name="status"),
         CheckConstraint(
-            "(scope = 'catalog' AND room_id IS NULL) OR (scope = 'room' AND room_id IS NOT NULL)",
+            "(scope = 'catalog' AND room_id IS NULL) "
+            "OR (scope = 'room' AND room_id IS NOT NULL) "
+            "OR (scope = 'library' AND room_id IS NULL AND user_id IS NOT NULL)",
             name="scope",
         ),
         CheckConstraint("duration_ms BETWEEN 0 AND 900000", name="duration"),
@@ -158,6 +160,10 @@ class Track(Base):
     scope: Mapped[str] = mapped_column(String(16))
     room_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("rooms.id", ondelete="CASCADE"), index=True
+    )
+    # The signed-in listener who added the track; their tracks outlive the room.
+    user_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
     title: Mapped[str] = mapped_column(String(200))
     artist: Mapped[str] = mapped_column(String(200), default="")

@@ -17,10 +17,10 @@ async function inviteLink(page: Page) {
   return value
 }
 async function selectTrack(page: Page) {
-  await page.getByRole('button', { name: 'Открыть подборку' }).click()
+  await page.getByRole('button', { name: 'Треки комнаты' }).click()
   await page.getByRole('button', { name: 'Выбрать К Элизе', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'К Элизе', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Открыть подборку' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Треки комнаты' })).toBeFocused()
   await expect
     .poll(() =>
       page
@@ -69,7 +69,7 @@ test('two listeners share play, pause, seek and host transfer', async ({ page, c
   await expect(guest.getByRole('button', { name: 'Включить звук у меня' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Выключить звук у меня' })).toBeVisible()
   await page.getByRole('button', { name: 'Выйти из комнаты' }).click()
-  await expect(guest.getByRole('button', { name: 'Открыть подборку' })).toBeVisible()
+  await expect(guest.getByRole('button', { name: 'Треки комнаты' })).toBeVisible()
   await guest.getByRole('button', { name: 'Закрыть комнату для всех' }).click()
   await guest.getByRole('button', { name: 'Закрыть для всех', exact: true }).click()
   await expect(guest.getByRole('heading', { name: 'Комната закрыта.' })).toBeVisible()
@@ -111,9 +111,8 @@ test('upload plays a real local file and survives room reload', async ({ page })
   await createRoom(page)
   await page.getByRole('button', { name: 'Загрузить файл' }).click()
   await page.getByLabel('Выберите аудиофайл').setInputFiles('tests/fixtures/demo-2.wav')
-  await expect(page.getByText('Композиция добавлена в подборку')).toBeVisible()
-  await page.getByRole('button', { name: 'Закрыть окно' }).click()
-  await page.getByRole('button', { name: 'Открыть подборку' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Треки комнаты' }).click()
   await page.getByRole('button', { name: 'Выбрать demo-2', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'demo-2', exact: true })).toBeVisible()
   await page.reload()
@@ -171,9 +170,9 @@ for (const width of [360, 390, 768, 1024, 1440])
 
 test('dialog restores focus to its trigger', async ({ page }) => {
   await createRoom(page)
-  await page.getByRole('button', { name: 'Открыть подборку' }).click()
+  await page.getByRole('button', { name: 'Треки комнаты' }).click()
   await page.getByRole('button', { name: 'Закрыть окно' }).click()
-  await expect(page.getByRole('button', { name: 'Открыть подборку' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Треки комнаты' })).toBeFocused()
 })
 
 test('mobile host can close the room', async ({ page }) => {

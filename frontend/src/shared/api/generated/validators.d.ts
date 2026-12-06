@@ -8,6 +8,8 @@ export const httpAccountPassword: ValidateFunction<unknown>
 export const httpAuthState: ValidateFunction<unknown>
 export const httpAuthResult: ValidateFunction<unknown>
 export const httpAccountHistory: ValidateFunction<unknown>
+export const httpLibraryList: ValidateFunction<unknown>
+export const httpAddLibraryTrack: ValidateFunction<unknown>
 export const httpDJRequest: ValidateFunction<unknown>
 export const httpDJResult: ValidateFunction<unknown>
 export const httpCreateRoom: ValidateFunction<unknown>

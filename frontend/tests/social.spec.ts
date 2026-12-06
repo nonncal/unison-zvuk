@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Browser } from '@playwright/test'
+import { fillQueue } from './api-support'
 async function create(page: Page, title: string, moderated = false) {
   await page.goto('/')
   await page.getByRole('button', { name: 'Создать комнату', exact: true }).click()
@@ -51,6 +52,7 @@ test('moderated group admits members, synchronizes permissions queue and reactio
   browser,
 }) => {
   const invite = await create(page, 'Комната компании', true)
+  await fillQueue(page, ['demo-1', 'demo-2'])
   const g = await guest(browser, invite, 'Аня')
   try {
     await g.page.getByRole('button', { name: 'Попросить впустить' }).click()
@@ -71,20 +73,18 @@ test('moderated group admits members, synchronizes permissions queue and reactio
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       ).toBe(true)
     }
-    await expect(g.page.getByRole('button', { name: 'Открыть подборку' })).toBeVisible()
-    await g.page.getByRole('button', { name: 'Открыть подборку' }).click()
-    await g.page.getByRole('button', { name: 'Выбрать К Элизе', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'К Элизе', exact: true })).toBeVisible()
-    const cover = page.getByRole('img', { name: 'Обложка: К Элизе' })
+    await expect(g.page.getByRole('button', { name: 'Треки комнаты' })).toBeVisible()
+    await g.page.getByRole('button', { name: 'Треки комнаты' }).click()
+    await g.page.getByRole('button', { name: 'Выбрать demo-1', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'demo-1', exact: true })).toBeVisible()
+    const cover = page.getByRole('img', { name: 'Обложка: demo-1' })
     await expect
       .poll(() => cover.evaluate((e) => (e as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0)
     await g.page.getByRole('button', { name: 'Следующая песня' }).click()
-    await expect(
-      page.getByRole('heading', { name: 'Лунная соната — I. Adagio sostenuto', exact: true }),
-    ).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'demo-2', exact: true })).toBeVisible()
     await g.page.getByRole('button', { name: 'Предыдущая песня' }).click()
-    await expect(page.getByRole('heading', { name: 'К Элизе', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'demo-1', exact: true })).toBeVisible()
     await g.page.getByRole('button', { name: 'Повтор: выключен' }).click()
     await expect(page.getByRole('button', { name: 'Повтор: вся очередь' })).toHaveAttribute(
       'aria-pressed',
@@ -169,19 +169,18 @@ test('host transfers ownership explicitly and removes an active member', async (
 
 test('listener proposes a song and only host can approve it', async ({ page, browser }) => {
   const invite = await create(page, 'Предложения друзей')
+  await fillQueue(page, ['demo-1'])
   const g = await guest(browser, invite, 'Аня')
   try {
     await g.page.getByRole('button', { name: 'Войти и включить звук' }).click()
     await expect(g.page).toHaveURL(/\/room\//)
-    await page.getByRole('button', { name: 'Убрать К Элизе', exact: true }).click()
-    await g.page
-      .getByLabel('Предложить композицию')
-      .selectOption({ label: 'К Элизе — Людвиг ван Бетховен' })
+    await page.getByRole('button', { name: 'Убрать demo-1', exact: true }).click()
+    await g.page.getByLabel('Предложить композицию').selectOption({ label: 'demo-1' })
     await g.page.getByRole('button', { name: 'Предложить', exact: true }).click()
     await expect(page.getByText('Предлагает Аня')).toBeVisible()
-    await expect(g.page.getByRole('button', { name: 'Принять предложение К Элизе' })).toHaveCount(0)
-    await page.getByRole('button', { name: 'Принять предложение К Элизе' }).click()
-    await expect(g.page.locator('.queue-track').filter({ hasText: 'К Элизе' })).toHaveCount(1)
+    await expect(g.page.getByRole('button', { name: 'Принять предложение demo-1' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Принять предложение demo-1' }).click()
+    await expect(g.page.locator('.queue-track').filter({ hasText: 'demo-1' })).toHaveCount(1)
     await expect(page.getByText('Предлагает Аня')).toHaveCount(0)
     await expect(g.page.getByRole('button', { name: 'Воспроизвести для всех' })).toBeDisabled()
     await close(page)

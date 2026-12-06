@@ -47,7 +47,7 @@ export function ImportSong({ roomId, onDone }: { roomId: string; onDone: (track:
     try {
       const track = await songsApi.import(roomId, value, source, abort.signal, setStage)
       setDone(
-        `«${track.title}» в подборке${track.lyricsUrl ? ', текст песни нашёлся' : ', текста не нашлось'}.`,
+        `«${track.title}» в комнате${track.lyricsUrl ? ', текст песни нашёлся' : ', текста не нашлось'}.`,
       )
       setQuery('')
       setResults(null)
