@@ -1,0 +1,116 @@
+name: Checks
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: 0.13.0
+
+jobs:
+  backend:
+    name: Backend (lint, types, unit tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install dependencies from the lockfile
+        run: uv sync --frozen
+      - name: Ruff lint
+        run: |
+          uv run ruff check app tests migrations benchmarks scripts
+          uv run ruff check --target-version py310 ../infra
+      - name: Ruff format
+        run: |
+          uv run ruff format --check app tests migrations benchmarks scripts
+          uv run ruff format --check ../infra
+      - name: Mypy
+        run: uv run mypy app tests benchmarks scripts
+      - name: Unit tests
+        run: uv run pytest -q -m "not integration and not system"
+
+  backend-integration:
+    name: Backend (PostgreSQL, Redis, S3 integration)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: unison-ci-int
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install dependencies from the lockfile
+        working-directory: backend
+        run: uv sync --frozen
+      - name: Create ephemeral service configuration
+        # The generated file holds DATABASE_URL, REDIS_URL and S3_* matching the compose
+        # services (postgres 17, redis 7.4, MinIO) started below on 127.0.0.1.
+        run: |
+          python3 infra/configure.py --output "$RUNNER_TEMP/unison-runtime"
+          # No Nginx here: presigned URLs must point straight at MinIO, not at the app origin.
+          sed -i "s|^S3_PUBLIC_ENDPOINT=.*|S3_PUBLIC_ENDPOINT='http://localhost:9000'|" \
+            "$RUNNER_TEMP/unison-runtime/compose.env"
+          echo "UNISON_ENV_FILE=$RUNNER_TEMP/unison-runtime/compose.env" >> "$GITHUB_ENV"
+      - name: Start PostgreSQL, Redis and MinIO
+        run: docker compose --env-file "$UNISON_ENV_FILE" up --build -d --wait postgres redis storage
+      - name: Integration tests
+        working-directory: backend
+        run: uv run pytest -q -m integration --tb=short --show-capture=no
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose --env-file "$UNISON_ENV_FILE" logs --no-color --tail=100 postgres redis storage
+      - name: Stop services
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/unison-runtime/compose.env" ]; then
+            docker compose --env-file "$RUNNER_TEMP/unison-runtime/compose.env" down --volumes --remove-orphans
+          fi
+
+  frontend:
+    name: Frontend (architecture, lint, tests, build, contracts)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run architecture:check
+      - run: npm run contracts:check
+      - run: npm run contracts:test
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run test
+      - run: npm run build

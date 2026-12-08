@@ -34,6 +34,9 @@ def percentiles(values: list[float]) -> dict[str, float | int]:
     }
 
 
+STORAGE_URL: str | None = None
+
+
 @dataclass
 class Room:
     id: str
@@ -174,66 +177,101 @@ async def provision(base: str, origin: str) -> Room:
         )
 
 
-async def upload_pair(client: httpx.AsyncClient, room: Room, origin: str, samples: Samples) -> None:
+def silent_wav(seconds: int) -> bytes:
     stream = io.BytesIO()
     with wave.open(stream, "wb") as output:
         output.setnchannels(1)
         output.setsampwidth(2)
         output.setframerate(8000)
-        output.writeframes(b"\x00\x00" * (8000 * 840))
-    source = stream.getvalue()
+        output.writeframes(b"\x00\x00" * (8000 * seconds))
+    return stream.getvalue()
+
+
+async def upload_track(
+    client: httpx.AsyncClient, room: Room, origin: str, source: bytes, samples: Samples
+) -> str | None:
+    """Upload a WAV the way a listener does and return the track id once it is ready."""
     headers = {"Cookie": room.host_cookie, "Origin": origin, "X-CSRF-Token": room.csrf}
+    reserved = await client.post(
+        f"/api/v1/rooms/{room.id}/uploads",
+        json={"fileName": "benchmark.wav", "contentType": "audio/wav", "sizeBytes": len(source)},
+        headers={**headers, "Idempotency-Key": str(uuid4())},
+    )
+    if reserved.status_code != 201:
+        raise RuntimeError(f"Upload reservation failed ({reserved.status_code})")
+    data = reserved.json()
+    url, put_headers = data["uploadUrl"], dict(data["requiredHeaders"])
+    if STORAGE_URL:
+        # The presigned URL names the public origin: go straight to storage, keep the signed Host.
+        signed = urlsplit(url)
+        put_headers["Host"] = signed.netloc
+        url = STORAGE_URL.rstrip("/") + signed.path + ("?" + signed.query if signed.query else "")
+    sent = await client.put(url, content=source, headers=put_headers, timeout=60)
+    if sent.status_code != 200:
+        raise RuntimeError("Source upload failed")
+    completion = await client.post(
+        f"/api/v1/rooms/{room.id}/uploads/{data['uploadId']}/complete", json={}, headers=headers
+    )
+    if completion.status_code != 202:
+        raise RuntimeError("Upload completion failed")
+    track_id = str(completion.json()["trackId"])
+    deadline = time.monotonic() + 260
+    while time.monotonic() < deadline:
+        result = await client.get(f"/api/v1/rooms/{room.id}/tracks/{track_id}", headers=headers)
+        if result.status_code != 200:
+            raise RuntimeError(f"Upload status failed ({result.status_code}: {result.text[:160]})")
+        if result.json()["status"] == "ready":
+            samples.uploads_ready += 1
+            return track_id
+        if result.json()["status"] == "failed":
+            samples.error("upload_failed")
+            return None
+        await asyncio.sleep(0.5)
+    samples.error("upload_timeout")
+    return None
 
-    async def upload() -> None:
-        reserved = await client.post(
-            f"/api/v1/rooms/{room.id}/uploads",
-            json={
-                "fileName": "benchmark.wav",
-                "contentType": "audio/wav",
-                "sizeBytes": len(source),
-            },
-            headers={**headers, "Idempotency-Key": str(uuid4())},
-        )
-        if reserved.status_code != 201:
-            raise RuntimeError("Upload reservation failed")
-        data = reserved.json()
-        sent = await client.put(
-            data["uploadUrl"], content=source, headers=data["requiredHeaders"], timeout=30
-        )
-        if sent.status_code != 200:
-            raise RuntimeError("Source upload failed")
-        completion = await client.post(
-            f"/api/v1/rooms/{room.id}/uploads/{data['uploadId']}/complete", json={}, headers=headers
-        )
-        if completion.status_code != 202:
-            raise RuntimeError("Upload completion failed")
-        deadline = time.monotonic() + 260
-        while time.monotonic() < deadline:
-            result = await client.get(
-                f"/api/v1/rooms/{room.id}/tracks/{completion.json()['trackId']}", headers=headers
-            )
-            if result.status_code != 200:
-                raise RuntimeError("Upload status failed")
-            if result.json()["status"] == "ready":
-                samples.uploads_ready += 1
-                return
-            if result.json()["status"] == "failed":
-                samples.error("upload_failed")
-                return
-            await asyncio.sleep(0.5)
-        samples.error("upload_timeout")
 
-    await asyncio.gather(upload(), upload())
+async def upload_pair(client: httpx.AsyncClient, room: Room, origin: str, samples: Samples) -> None:
+    """Two long uploads during the measured window, so FFmpeg work overlaps with room traffic."""
+    source = silent_wav(840)
+    await asyncio.gather(*(upload_track(client, room, origin, source, samples) for _ in range(2)))
+
+
+async def prepare_tracks(
+    client: httpx.AsyncClient, rooms: list[Room], origin: str, samples: Samples
+) -> dict[str, str]:
+    """Rooms start empty since the built-in catalog was dropped: each room gets its own track."""
+    source = silent_wav(60)
+    gate = asyncio.Semaphore(4)
+    tracks: dict[str, str] = {}
+
+    async def one(room: Room) -> None:
+        async with gate:
+            track_id = await upload_track(client, room, origin, source, samples)
+        if track_id is None:
+            raise RuntimeError("Track preparation failed")
+        tracks[room.id] = track_id
+
+    await asyncio.gather(*(one(room) for room in rooms))
+    samples.uploads_ready = 0
+    return tracks
 
 
 async def run(
-    base: str, origin: str, count: int, seconds: int, report: Path, project: str | None = None
+    base: str,
+    origin: str,
+    count: int,
+    seconds: int,
+    report: Path,
+    project: str | None = None,
+    network: str = "localhost via Docker bridge",
 ) -> None:
     samples = Samples()
     rooms: list[Room] = []
     sockets: list[Socket] = []
     tasks: list[asyncio.Task[None]] = []
     started = time.monotonic()
+    preparation_seconds: float | None = None
     hardware: dict[str, Any] = {"hostCpuCount": os.cpu_count()}
     if project:
         info = await asyncio.to_thread(
@@ -249,10 +287,6 @@ async def run(
         try:
             for _ in range(count):
                 rooms.append(await provision(base, origin))
-            catalog = await client.get("/api/v1/tracks", headers={"Cookie": rooms[0].host_cookie})
-            if catalog.status_code != 200 or not catalog.json()["items"]:
-                raise RuntimeError("Prepared catalog required")
-            track_id = catalog.json()["items"][0]["id"]
             endpoint = base.replace("http://", "ws://").replace("https://", "wss://")
 
             async def probes(socket: Socket, delay: float) -> None:
@@ -261,7 +295,7 @@ async def run(
                     await socket.request("clock.probe", {})
                     await asyncio.sleep(5)
 
-            async def controls(socket: Socket, delay: float) -> None:
+            async def controls(socket: Socket, track_id: str, delay: float) -> None:
                 await asyncio.sleep(delay)
                 await socket.request("playback.select", {"trackId": track_id})
                 await socket.request("playback.play", {"allowNotReady": True})
@@ -276,7 +310,7 @@ async def run(
                     else:
                         await socket.request("playback.play", {"allowNotReady": True})
 
-            for index, room in enumerate(rooms):
+            for room in rooms:
                 for cookie in [room.host_cookie, room.guest_cookie]:
                     websocket = await connect(
                         f"{endpoint}/ws/v1/rooms/{room.id}",
@@ -287,8 +321,18 @@ async def run(
                     socket = Socket(websocket, samples)
                     socket.reader = asyncio.create_task(socket.receive())
                     sockets.append(socket)
-                    tasks.append(asyncio.create_task(probes(socket, (index % 10) / 2)))
-                tasks.append(asyncio.create_task(controls(sockets[-2], (index % 10) / 2)))
+            # Hosts stay connected while tracks are prepared, so they keep their role.
+            prepared_at = time.monotonic()
+            tracks = await prepare_tracks(client, rooms, origin, samples)
+            preparation_seconds = round(time.monotonic() - prepared_at, 2)
+            # Clock probes start only now, so setup uploads don't skew the measured RTT.
+            for index, socket in enumerate(sockets):
+                tasks.append(asyncio.create_task(probes(socket, (index // 2 % 10) / 2)))
+            for index, room in enumerate(rooms):
+                host_socket = sockets[2 * index]
+                tasks.append(
+                    asyncio.create_task(controls(host_socket, tracks[room.id], (index % 10) / 2))
+                )
             await asyncio.sleep(1)
             uploads = asyncio.create_task(upload_pair(client, rooms[0], origin, samples))
             tasks.append(uploads)
@@ -362,7 +406,9 @@ async def run(
                 "uploadsReady": samples.uploads_ready,
                 "hardware": hardware,
                 "containerSamples": samples.system,
-                "network": "localhost via Docker bridge",
+                "baseUrl": base,
+                "network": network,
+                "trackPreparationSeconds": preparation_seconds,
                 "peakConnections": samples.peak,
                 "remainingConnections": samples.active,
                 "requestedDurationSeconds": seconds,
@@ -375,7 +421,8 @@ async def run(
                 "platform": platform.system(),
                 "architecture": platform.machine(),
                 "scope": (
-                    "HTTP/WS server load with two uploads; acoustic synchronization not measured"
+                    "HTTP/WS server load, one prepared upload per room and two long uploads "
+                    "during the window; acoustic synchronization not measured"
                 ),
             }
             report.parent.mkdir(parents=True, exist_ok=True)
@@ -393,11 +440,28 @@ def main() -> None:
     parser.add_argument("--seconds", type=int, default=1800)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--project", help="Isolated Docker Compose project for CPU/RAM sampling")
+    parser.add_argument(
+        "--remote-host",
+        help=(
+            "Allow a non-local --base-url only when this repeats its hostname exactly. Use it "
+            "for a copy of the public server you own, never for the stand with live users."
+        ),
+    )
+    parser.add_argument("--network", help="Description of the network path for the report")
+    parser.add_argument(
+        "--storage-url",
+        help="Send presigned uploads to this storage address (isolated project without the proxy)",
+    )
     args = parser.parse_args()
     if not 1 <= args.rooms <= 100 or not 10 <= args.seconds <= 1800:
         parser.error("rooms must be 1..100 and seconds 10..1800")
-    if urlsplit(args.base_url).hostname not in {"localhost", "127.0.0.1", "::1"}:
-        parser.error("Use a localhost endpoint in an isolated load environment")
+    host = urlsplit(args.base_url).hostname
+    local = host in {"localhost", "127.0.0.1", "::1"}
+    if not local and (args.remote_host is None or args.remote_host != host):
+        parser.error("Use a localhost endpoint, or confirm a remote copy with --remote-host HOST")
+    global STORAGE_URL
+    STORAGE_URL = args.storage_url
+    network = args.network or ("localhost via Docker bridge" if local else f"remote {host}")
     if args.project and not re.fullmatch(r"unison-load(?:-[a-z0-9-]+)?", args.project):
         parser.error("Use an isolated unison-load Docker project")
     if args.report.resolve().is_relative_to(Path(__file__).resolve().parents[2]):
@@ -406,10 +470,21 @@ def main() -> None:
     resource.setrlimit(resource.RLIMIT_NOFILE, (max(soft, min(1024, hard)), hard))
     try:
         asyncio.run(
-            run(args.base_url, args.origin, args.rooms, args.seconds, args.report, args.project)
+            run(
+                args.base_url,
+                args.origin,
+                args.rooms,
+                args.seconds,
+                args.report,
+                args.project,
+                network,
+            )
         )
     except Exception as error:
-        print(json.dumps({"fatalErrorType": type(error).__name__}), flush=True)
+        print(
+            json.dumps({"fatalErrorType": type(error).__name__, "message": str(error)}),
+            flush=True,
+        )
         raise SystemExit(1) from None
 
 

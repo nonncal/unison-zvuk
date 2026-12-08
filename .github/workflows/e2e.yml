@@ -1,0 +1,72 @@
+name: E2E
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Browser tests against the Compose stack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      COMPOSE_PROJECT_NAME: unison-ci
+      COMPOSE_FILE: compose.yaml:compose.app.yaml:compose.test.yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Create ephemeral service configuration
+        run: |
+          python3 infra/configure.py --output "$RUNNER_TEMP/unison-runtime"
+          echo "UNISON_ENV_FILE=$RUNNER_TEMP/unison-runtime/compose.env" >> "$GITHUB_ENV"
+      - name: Allow the transcoder sandbox to create user namespaces
+        # Ubuntu 24.04 runners restrict unprivileged user namespaces, which bubblewrap needs.
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Start the stack and wait for health
+        run: |
+          docker compose --env-file "$UNISON_ENV_FILE" up --build -d --wait --wait-timeout 600
+          python3 infra/smoke.py --grafana-password-file "$RUNNER_TEMP/unison-runtime/grafana.password"
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium --only-shell
+      - name: Browser tests (real backend)
+        working-directory: frontend
+        env:
+          UNISON_E2E_ORIGIN: http://localhost:8080
+          UNISON_E2E_EXTERNAL: '1'
+        run: npm run test:e2e:api
+      - name: Upload Playwright results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/test-results/api
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose --env-file "$UNISON_ENV_FILE" logs --no-color --tail=150
+      - name: Tear down
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/unison-runtime/compose.env" ]; then
+            docker compose --env-file "$RUNNER_TEMP/unison-runtime/compose.env" down --volumes --remove-orphans
+            rm -rf "$RUNNER_TEMP/unison-runtime"
+          fi

@@ -11,5 +11,6 @@ services:
       CREATE_PER_MINUTE: 1000
       JOIN_PER_MINUTE: 1000
       BOOTSTRAP_PER_MINUTE: 1000
+      UPLOAD_PER_MINUTE: 1000
     cpus: 2
     mem_limit: 2g

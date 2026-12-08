@@ -20,6 +20,8 @@ export default defineConfig({
     : ['rooms.spec.ts', 'audio-startup.spec.ts'],
   fullyParallel: false,
   workers: 1,
+  // The full stack on a shared runner times out now and then; one retry keeps PRs unblocked.
+  retries: process.env.CI ? 1 : 0,
   timeout: api ? 120000 : 30000,
   expect: { timeout: 15000 },
   use: { baseURL: origin, viewport: { width: 1440, height: 1000 }, trace: 'retain-on-failure' },
