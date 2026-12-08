@@ -67,4 +67,9 @@ cd backend && uv run ruff check . && uv run mypy app tests && uv run pytest
 cd frontend && npm run architecture:check && npm run lint && npm run test && npm run build
 ```
 
+Те же проверки запускает GitHub Actions:
+
+- `.github/workflows/checks.yml` (push и pull request в `main` и `dev`): backend (ruff, mypy, unit-тесты), backend-integration (PostgreSQL, Redis и MinIO через Compose, `pytest -m integration`), frontend (архитектура, контракты, lint, prettier, vitest, сборка);
+- `.github/workflows/e2e.yml` (pull request в `main` и ручной запуск): полный Compose-стек с `compose.test.yaml` и `npm run test:e2e:api` в Chromium; при падении сохраняется артефакт `playwright-report`.
+
 

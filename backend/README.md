@@ -80,6 +80,16 @@ UNISON_ENV_FILE=../../unison-runtime/local.env uv run python -m app.contracts.ex
 cd ../frontend && npm run contracts:generate && npm run contracts:check && npm run contracts:test
 ```
 
+## Продуктовая аналитика
+
+Таблица `analytics_events` (без имён, email, названий файлов и IP; `user_id` вошедших пользователей — псевдонимный ключ, обнуляется при удалении аккаунта; хранение `ANALYTICS_RETENTION_DAYS`, по умолчанию 180). Серверные события пишутся из API и воркера, клиентские принимает `POST /api/v1/rooms/{roomId}/events` (строгий список имён и свойств, лимит `EVENTS_PER_MINUTE=30` на сессию). Запись не ломает и не задерживает запрос: в API её делает фоновая задача после ответа, сбой логируется и игнорируется. `APP_BUILD` (git sha или версия, до 64 символов) попадает в колонку `build`. Комнаты с названием, начинающимся с `[test]` (регистр не важен), помечаются `is_test` и исключаются из выгрузки.
+
+```bash
+UNISON_ENV_FILE=../../unison-runtime/local.env uv run python -m scripts.analytics_export --out events.csv --days 30 --repeat-days 14
+```
+
+Скрипт сохраняет CSV и печатает воронку: комнаты, открытые приглашения, вошедшие гости, пары с одинаковой ревизией `playback_started` у двух участников, ведущие с двумя такими комнатами за N дней (ключ ведущего: `user_id` вошедшего пользователя, иначе `participant_id`; повторы гостей без аккаунта связать нельзя). `--include-test` возвращает тестовые комнаты.
+
 ## Нагрузка
 
 Отдельный Compose-проект с `compose.load.yaml` (случайные порты, свои тома, 2 CPU и 2 ГиБ для API; повышенные лимиты только в этом профиле):
@@ -88,4 +98,6 @@ cd ../frontend && npm run contracts:generate && npm run contracts:check && npm r
 uv run python -m benchmarks.load --base-url http://localhost:PORT --rooms 100 --seconds 1800 --project unison-load --report ../../unison-runtime/load/result.json
 ```
 
-Сценарий открывает 200 WebSocket, выполняет clock probes, heartbeat, play/pause/seek и параллельную загрузку. Он измеряет сервер и транспорт; слышимую синхронизацию проверяйте на независимых устройствах (см. [docs/SYNC-BENCHMARK.md](../docs/SYNC-BENCHMARK.md)).
+Комнаты стартуют пустыми, поэтому сценарий сначала подключает 200 WebSocket, затем загружает в каждую комнату 60-секундный WAV, как это делает слушатель, и только после этого запускает clock probes, heartbeat, play/pause/seek и две параллельные длинные загрузки.
+
+В изолированном проекте нет Nginx, а presigned-ссылки указывают на публичный origin. Поэтому передайте `--origin` (значение `APP_ORIGIN` из env) и `--storage-url` (опубликованный порт `storage`). Bucket создаётся командой `docker compose ... -f compose.app.yaml -f compose.load.yaml run --rm --no-deps storage-init`. Для копии публичного сервера, которую вы контролируете, есть `--remote-host HOST`: он повторяет имя хоста из `--base-url` и защищает от случайного прогона по рабочему стенду. Подробности — в протоколе `docs/dossier/templates/protocols-tech.md`. Он измеряет сервер и транспорт; слышимую синхронизацию проверяйте на независимых устройствах (см. [docs/SYNC-BENCHMARK.md](../docs/SYNC-BENCHMARK.md)).

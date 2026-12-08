@@ -23,8 +23,28 @@ Origin один для SPA `/`, API `/api/v1` и WS `/ws/v1`. Изменяющи
 | POST /api/v1/rooms/{roomId}/uploads/{uploadId}/complete   | {checksum?} → 202 {trackId,status:"processing"}; повтор тот же                                | владелец upload и ведущий                                                          |
 | GET /api/v1/rooms/{roomId}/tracks/{trackId}               | {id,title,artist,durationMs,status,errorCode?,mediaVersion?}                                  | участник; retry статуса                                                            |
 | POST /api/v1/rooms/{roomId}/tracks/{trackId}/playback-url | {} → {url,expiresAt,mediaVersion,checksum,contentType}                                        | ready, разрешённая область track                                                   |
+| POST /api/v1/rooms/{roomId}/events | {name,props} → 204; события продуктовой аналитики с клиента (см. ниже) | участник комнаты, Origin + CSRF как у других изменяющих запросов; 30/мин на сессию |
 | GET /health/live                                          | 200, API process alive                                                                        | probe                                                                              |
 | GET /health/ready                                         | 200 когда доступны DB/storage/queue, иначе 503                                                | probe; без секретов                                                                |
+
+### Продуктовая аналитика
+
+События пишутся в таблицу `analytics_events` (id, created_at по серверному времени, name, room_id, participant_id, user_id только если участник вошёл в аккаунт (из участия или сессии), props JSONB, is_test, build, служебный dedupe_key). Без имён, email, названий файлов, токенов и IP; User-Agent не хранится, только семейство браузера. `user_id` — псевдонимный идентификатор: по нему можно найти аккаунт, поэтому это персональные данные в смысле 152-ФЗ; при удалении аккаунта он обнуляется. Запись не ломает и не замедляет основной запрос: в API событие пишет фоновая задача после ответа (не больше двух записей одновременно, очередь до 500, лишние события отбрасываются с предупреждением в журнале), в воркерах — короткая отдельная транзакция с таймаутом 2 с. `invite_opened` пишется один раз на сессию браузера и комнату и не пишется для уже вошедших участников. Хранение 180 дней (`ANALYTICS_RETENTION_DAYS`), очистка в фоновой задаче `Cleanup`. `build` берётся из `APP_BUILD` (git sha или версия), иначе null.
+
+Серверные события: `room_created`, `invite_opened` (props `ua_family`, `is_inapp`; in-app: telegram, vk, whatsapp, instagram), `join_success` (`waited_in_lobby`; один раз на участника), `join_failed` (`code`), `upload_result` (`ok`, `code`, `source`: upload, import или library, `duration_ms` от резервирования до итога; добавление из библиотеки даёт ok без ожидания), `room_closed` (`reason`: host, expired, emptyTimeout). Комната с названием, начинающимся с `[test]` (без учёта регистра), помечает все свои события `is_test = true`; экспорт по умолчанию их исключает.
+
+`POST /api/v1/rooms/{roomId}/events` принимает тело `{name, props}` из строгого списка, лишние поля отклоняются (422); не участник получает 403, неизвестная комната 404, превышение лимита 429 с `Retry-After`. Успех: 204.
+
+| name | props |
+| --- | --- |
+| `invite_copied` | `channel`: copy, share или qr |
+| `audio_unlocked` | `engine`: decoded или native; `uaFamily`: telegram, vk, whatsapp, instagram, chrome, safari, firefox, edge, opera, yandex, samsung, other |
+| `playback_started` | `trackId` UUID, `revision` целое, `msSinceCommand` 0..600000; повтор для той же пары участник, трек, ревизия игнорируется |
+| `reconnect_result` | `ok` boolean, `durationMs` 0..3600000 |
+
+Выгрузка и воронка: `cd backend && UNISON_ENV_FILE=... uv run python -m scripts.analytics_export --out events.csv --days 30 --repeat-days 14` (флаг `--include-test` возвращает тестовые комнаты).
+
+Повторные сессии: ключ ведущего в воронке `user_id`, иначе `participant_id`. Участник-гость живёт в одной комнате, поэтому повторы гостей без аккаунта связать нельзя; метрика считается только для вошедших ведущих.
 
 Invite URL: `${APP_ORIGIN}/join/{roomId}#invite={randomToken}`; 32 random bytes base64url. Fragment не передаётся в обычный HTTP GET. Клиент читает token, сохраняет только в памяти до join и после успешного входа заменяет URL на `/room/{roomId}`. Referrer-Policy: no-referrer, no third-party scripts на join. В БД tokenHash для проверки + шифрованный secret для восстановления ссылки ведущим; ключ шифрования только у сервера. Публичный roomId сам по себе не разрешает вход или чтение.
 

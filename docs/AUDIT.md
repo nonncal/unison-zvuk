@@ -13,9 +13,9 @@
 | 7 | P2 | `/favicon.ico` отдаёт `200 text/html` (index.html), нет manifest/apple-icon/PNG | `infra/nginx/templates/snippets/routes.conf.template`, `frontend/index.html` | `curl -sI localhost:8080/favicon.ico` до: `text/html`; после: `image/x-icon`, неизвестный `.png` → 404 | F |
 | 8 | P2 | Нет PWA | — | manifest + sw + иконки | F |
 | 9 | P2 | Embedded-обложки: в задании «отсутствует», в репозитории уже реализовано (`extract_cover`, коммит 47c040c) | `transcoder.py`, `audio.py` | e2e `embedded mp3/m4a artwork reaches both listeners` — зелёные на реальном стеке | Проверено |
-| 10 | O | Акустическая синхронность на разных устройствах | — | Нет физических устройств; протокол в `docs/SYNC-BENCHMARK.md` | O |
+| 10 | O | Акустическая синхронность на разных устройствах | — | Инструмент `backend/benchmarks/acoustic.py` (метроном, анализ записи, самопроверка) готов; замер на физических устройствах не проведён | O |
 | 11 | O | Клик при паузе/жёстком seek (резкий обрыв без fade) | `audio-engine.ts` | Гипотеза, не мерилось | O |
-| 12 | O | GitHub Actions: точную ошибку из лога я не видел | `.github/workflows/checks.yml`, `frontend.yml` | Все шаги frontend.yml и Python-шаги checks.yml прошли локально; единственное найденное падение — п.1. Если после пуша остаётся ошибка — пришлите лог шага | O |
+| 12 | O | GitHub Actions: workflows были удалены из дерева | `.github/workflows/checks.yml`, `e2e.yml` (07.12.2026) | Восстановлены из истории: backend (ruff, mypy, unit), backend-integration (PostgreSQL/Redis/MinIO), frontend; e2e на полном стеке для PR в main. actionlint и шаги backend/frontend проходят локально; на GitHub ещё не запускались | Ч |
 
 ## Не подтверждено
-Встроенный набор backend-интеграционных тестов (PostgreSQL/Redis/S3) и `tests/system` в этой сессии не запускались; 12 e2e на реальном бэкенде и 12 demo-e2e прошли.
+Обновлено 08.12.2026: backend-интеграционные тесты (PostgreSQL/Redis/MinIO) — 63 из 63; e2e на реальном бэкенде и demo-e2e — см. `docs/dossier/04-technology.md`. `tests/system` (нужен поднятый стек с системными проверками) не запускались.
