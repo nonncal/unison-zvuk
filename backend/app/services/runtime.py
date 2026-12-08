@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.db import models as dbm
 from app.domain.playback import position_at
 from app.resources import Resources
+from app.services.analytics import Analytics
 from app.services.cleanup import Cleanup
 from app.services.clock import Clock
 from app.services.job_dispatch import JobDispatcher
@@ -38,6 +39,7 @@ class Runtime:
         self.settings = security.settings
         self.jobs = JobDispatcher(resources, self.settings)
         self.cleanup = Cleanup(resources, self.settings)
+        self.analytics = Analytics(resources.sessions, self.settings)
         self.ready = False
         self.owner: AsyncConnection | None = None
         self.owner_locked = False
@@ -242,6 +244,7 @@ class Runtime:
         async with self.resources.sessions() as db:
             ids = (await db.scalars(select(dbm.Room.id).where(dbm.Room.status == "active"))).all()
         for room_id in ids:
+            closed: tuple[str, str] | None = None
             async with self.resources.sessions.begin() as db:
                 room = await self.rooms.room(db, room_id)
                 if room.status != "active":
@@ -332,6 +335,7 @@ class Runtime:
                     state.playback_revision += 1
                     room.status = "expired"
                     room.closed_at = now
+                    closed = (reason, room.title)
                     db.add(
                         dbm.Outbox(
                             room_id=room.id,
@@ -345,6 +349,14 @@ class Runtime:
                     room.presence_seq += 1
                     await db.flush()
                     await self.rooms.emit_snapshot(db, room)
+            if closed is not None:
+                await self.analytics.record(
+                    "room_closed",
+                    room_id,
+                    props={"reason": closed[0]},
+                    title=closed[1],
+                    dedupe_key=f"room_closed:{room_id}",
+                )
         async with self.resources.sessions() as db:
             reserved = set(
                 (

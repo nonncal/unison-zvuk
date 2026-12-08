@@ -578,3 +578,65 @@ class MyRooms(WireModel):
 
 class MemberAction(InputModel):
     action: Literal["transfer", "remove"]
+
+
+UaFamily = Literal[
+    "telegram",
+    "vk",
+    "whatsapp",
+    "instagram",
+    "chrome",
+    "safari",
+    "firefox",
+    "edge",
+    "opera",
+    "yandex",
+    "samsung",
+    "other",
+]
+
+
+class InviteCopiedProps(InputModel):
+    channel: Literal["copy", "share", "qr"]
+
+
+class InviteCopiedEvent(InputModel):
+    name: Literal["invite_copied"]
+    props: InviteCopiedProps
+
+
+class AudioUnlockedProps(InputModel):
+    engine: Literal["decoded", "native"]
+    ua_family: UaFamily
+
+
+class AudioUnlockedEvent(InputModel):
+    name: Literal["audio_unlocked"]
+    props: AudioUnlockedProps
+
+
+class PlaybackStartedProps(InputModel):
+    track_id: UUID
+    revision: Revision
+    ms_since_command: Annotated[StrictInt, Field(ge=0, le=600_000)]
+
+
+class PlaybackStartedEvent(InputModel):
+    name: Literal["playback_started"]
+    props: PlaybackStartedProps
+
+
+class ReconnectResultProps(InputModel):
+    ok: StrictBool
+    duration_ms: Annotated[StrictInt, Field(ge=0, le=3_600_000)]
+
+
+class ReconnectResultEvent(InputModel):
+    name: Literal["reconnect_result"]
+    props: ReconnectResultProps
+
+
+ClientEvent = Annotated[
+    InviteCopiedEvent | AudioUnlockedEvent | PlaybackStartedEvent | ReconnectResultEvent,
+    Field(discriminator="name"),
+]

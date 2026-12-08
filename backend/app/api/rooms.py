@@ -3,13 +3,16 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request, Response
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.contracts import models as wire
+from app.db import models as dbm
 from app.db.models import Session
 from app.domain.errors import DomainError
 from app.domain.rooms import Rooms
 from app.resources import Resources
+from app.services.analytics import INAPP_FAMILIES, Analytics, user_agent_family
 from app.services.rate_limit import RateLimiter
 from app.services.runtime import Runtime
 from app.services.security import Security
@@ -28,6 +31,46 @@ def services(request: Request) -> tuple[Resources, Security, Rooms, RateLimiter]
         security,
         runtime.rooms if runtime is not None else Rooms(security.settings, security),
         RateLimiter(resources.redis, security),
+    )
+
+
+def analytics(request: Request) -> Analytics:
+    """One background writer per app: handlers never wait for an analytics insert."""
+    state = request.app.state
+    instance: Analytics | None = getattr(state, "analytics", None)
+    if instance is None:
+        resources: Resources = state.resources
+        instance = Analytics(resources.sessions, state.settings, background=True)
+        state.analytics = instance
+    return instance
+
+
+async def join_failed(request: Request, room_id: UUID, error: DomainError) -> None:
+    if error.code == "RATE_LIMITED":  # the limiter must keep capping database writes
+        return
+    await analytics(request).record("join_failed", room_id, props={"code": error.code})
+
+
+async def join_succeeded(
+    request: Request,
+    db: AsyncSession,
+    session: Session,
+    room_id: UUID,
+    membership: wire.JoinRoomResult,
+) -> None:
+    status = await db.scalar(
+        select(dbm.Admission.status).where(
+            dbm.Admission.room_id == room_id, dbm.Admission.session_id == session.id
+        )
+    )
+    await analytics(request).record(
+        "join_success",
+        room_id,
+        participant_id=membership.participant_id,
+        user_id=session.user_id,
+        props={"waited_in_lobby": status == "admitted"},
+        title=membership.snapshot.room.title,
+        dedupe_key=f"join_success:{room_id}:{membership.participant_id}",
     )
 
 
@@ -110,7 +153,16 @@ async def create_room(
     session = await actor_session(request, db, mutation=True)
     await limit_request(request, "create", session)
     _, _, rooms, _ = services(request)
-    return await rooms.create(db, session, idempotency_key, payload)
+    result = await rooms.create(db, session, idempotency_key, payload)
+    await analytics(request).record(
+        "room_created",
+        result.room_id,
+        participant_id=result.participant_id,
+        user_id=session.user_id,
+        title=payload.title,
+        dedupe_key=f"room_created:{result.room_id}",
+    )
+    return result
 
 
 @router.post("/invites/preview", response_model=wire.PreviewResult)
@@ -120,7 +172,24 @@ async def preview(
     session = await actor_session(request, db, mutation=True)
     await limit_request(request, "preview", session)
     _, _, rooms, _ = services(request)
-    return await rooms.preview(db, payload.invite_token)
+    result = await rooms.preview(db, payload.invite_token)
+    member = await db.scalar(
+        select(dbm.Participant.id).where(
+            dbm.Participant.room_id == result.room_id, dbm.Participant.session_id == session.id
+        )
+    )
+    if member is None:  # the host or an admitted guest re-opening the link is not a new visitor
+        family = user_agent_family(request.headers.get("user-agent"))
+        await analytics(request).record(
+            "invite_opened",
+            result.room_id,
+            user_id=session.user_id,
+            props={"ua_family": family, "is_inapp": family in INAPP_FAMILIES},
+            title=result.title,
+            # Once per browser session and room: reloads and StrictMode double mounts don't count.
+            dedupe_key=f"invite_opened:{result.room_id}:{session.id}",
+        )
+    return result
 
 
 @router.post("/rooms/{room_id}/join", response_model=wire.JoinRoomResult)
@@ -128,9 +197,15 @@ async def join(
     request: Request, db: Database, room_id: UUID, payload: wire.JoinRoom
 ) -> wire.JoinRoomResult:
     session = await actor_session(request, db, mutation=True)
-    await limit_request(request, "join", session)
-    _, _, rooms, _ = services(request)
-    return await rooms.join(db, session, room_id, payload)
+    try:
+        await limit_request(request, "join", session)
+        _, _, rooms, _ = services(request)
+        result = await rooms.join(db, session, room_id, payload)
+    except DomainError as error:
+        await join_failed(request, room_id, error)
+        raise
+    await join_succeeded(request, db, session, room_id, result)
+    return result
 
 
 @router.get("/rooms/{room_id}", response_model=wire.Snapshot)
@@ -178,7 +253,40 @@ async def close(
     _, _, rooms, _ = services(request)
     room = await rooms.room(db, room_id)
     await rooms.member(db, room, session.id, host=True)
-    return await rooms.close(db, room, payload.expected_playback_revision)
+    snapshot = await rooms.close(db, room, payload.expected_playback_revision)
+    await analytics(request).record(
+        "room_closed",
+        room_id,
+        props={"reason": "host"},
+        title=room.title,
+        dedupe_key=f"room_closed:{room_id}",
+    )
+    return snapshot
+
+
+@router.post("/rooms/{room_id}/events", status_code=204, response_class=Response)
+async def client_event(
+    request: Request, db: Database, room_id: UUID, payload: wire.ClientEvent
+) -> Response:
+    session = await actor_session(request, db, mutation=True)
+    _, security, rooms, limiter = services(request)
+    await limiter.check("events:session", str(session.id), security.settings.events_per_minute)
+    room = await rooms.room(db, room_id, lock=False)
+    actor = await rooms.member(db, room, session.id)
+    props = payload.props.model_dump(mode="json")
+    key = None
+    if payload.name == "playback_started":
+        key = f"playback_started:{actor.id}:{props['track_id']}:{props['revision']}"
+    await analytics(request).record(
+        payload.name,
+        room_id,
+        participant_id=actor.id,
+        user_id=session.user_id,
+        props=props,
+        title=room.title,
+        dedupe_key=key,
+    )
+    return Response(status_code=204)
 
 
 def error_body(request: Request, error: DomainError) -> dict[str, Any]:

@@ -16,6 +16,7 @@ import {
   audioEngine,
   useListeningRoom,
 } from '@/features/listen-together'
+import { reportEvent } from '@/shared/api'
 import { AppError, errorMessage } from '@/shared/lib/errors'
 import { toast } from '@/shared/lib/toast'
 import { showNowPlaying } from '@/shared/lib/audio-session'
@@ -216,6 +217,7 @@ export function useRoomPage() {
   async function copyInvite() {
     try {
       await navigator.clipboard.writeText(invite)
+      reportEvent(roomId, { name: 'invite_copied', props: { channel: 'copy' } })
       setCopied(true)
       clearTimeout(toastTimer.current)
       toastTimer.current = window.setTimeout(() => setCopied(false), 2500)

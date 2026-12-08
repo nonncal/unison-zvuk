@@ -13,7 +13,7 @@ location = /nginx-health {
     access_log off;
     return 200 'ok';
 }
-location ~ ^/(internal|minio|metrics|prometheus|grafana)(/|$) { return 404; }
+location ~ ^/(internal|minio|metrics|prometheus|grafana|alertmanager)(/|$) { return 404; }
 location ~ /\. { return 404; }
 
 # Covers have their own bounded upload; control JSON stays limited to 64 KiB.

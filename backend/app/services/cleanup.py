@@ -51,6 +51,7 @@ class Cleanup:
                 )
             ).all()
         for upload_id in ids:
+            expired_upload: dbm.Upload | None = None
             async with self.resources.sessions.begin() as db:
                 upload = await db.get(dbm.Upload, upload_id)
                 if upload is None:
@@ -72,8 +73,11 @@ class Cleanup:
                     assert track is not None
                     track.status = "failed"
                     track.error_code = "UPLOAD_EXPIRED"
+                    expired_upload = upload
                     await db.flush()
                     await self.media.emit_track(db, track)
+            if expired_upload is not None:
+                await self.processing.report(expired_upload, "UPLOAD_EXPIRED", now)
         cutoff = now - timedelta(hours=24)
         async with self.resources.sessions() as db:
             rooms = (await db.scalars(select(dbm.Room).where(dbm.Room.status != "active"))).all()
@@ -179,6 +183,7 @@ class Cleanup:
                 .exists()
             )
             await db.execute(delete(dbm.Session).where(dbm.Session.expires_at <= now, ~referenced))
+        await self.processing.analytics.purge(now)
         await self.clean_orphans(now)
 
     async def clean_orphans(self, now: datetime) -> None:

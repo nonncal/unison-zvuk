@@ -10,7 +10,7 @@ import type {
 import { clockSample, estimateOffset } from '@/shared/lib/clock'
 import { apiOrigin } from '@/shared/config'
 import type { HTTPModels } from '@/shared/api'
-import { parseEvent, parseCommand } from '@/shared/api'
+import { parseEvent, parseCommand, reportEvent } from '@/shared/api'
 import { normalizeSnapshot, normalizeParticipants } from './normalize-snapshot'
 import { timelineAt } from '../lib/timeline'
 export function connectWebSocket(
@@ -36,6 +36,7 @@ export function connectWebSocket(
     lastTelemetry = -Infinity
   const epochBase = Date.now() - performance.now()
   const localNow = () => epochBase + performance.now()
+  const reconnectDuration = () => Math.min(3_600_000, Math.round(localNow() - reconnectStart))
   let snapshot: Snapshot | null = null
   let samples: { offset: number; rtt: number }[] = []
   const probes = new Map<string, number>()
@@ -176,6 +177,11 @@ export function connectWebSocket(
           samples = samples.slice(-15)
           offset = estimateOffset(samples)
           if (samples.length >= 3 && snapshot) {
+            if (reconnectStart)
+              reportEvent(roomId, {
+                name: 'reconnect_result',
+                props: { ok: true, durationMs: reconnectDuration() },
+              })
             attempt = 0
             reconnectStart = 0
             onConnection('connected')
@@ -248,6 +254,10 @@ export function connectWebSocket(
       onConnection('reconnecting')
       reconnectStart ||= localNow()
       if (localNow() - reconnectStart >= 60000) {
+        reportEvent(roomId, {
+          name: 'reconnect_result',
+          props: { ok: false, durationMs: reconnectDuration() },
+        })
         onConnection('failed')
         return
       }

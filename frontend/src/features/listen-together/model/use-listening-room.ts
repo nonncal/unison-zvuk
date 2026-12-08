@@ -3,10 +3,13 @@ import { useDispatch, useSelector, useStore } from 'react-redux'
 import { roomActions, selectRoomState, timelineAt, gateway, roomApi } from '@/entities/room'
 import type { RoomConnection, RoomState } from '@/entities/room'
 import { useRoomTracksQuery, type Track } from '@/entities/track'
+import { reportEvent } from '@/shared/api'
 import { appMode } from '@/shared/config'
+import { uaFamily } from '@/shared/lib/analytics'
 import { errorMessage } from '@/shared/lib/errors'
 import { audioActions, selectAudioState } from './audio-slice'
 import { audioEngine } from '../lib/audio-engine'
+import { PlaybackStartTracker } from '../lib/playback-start-tracker'
 export function useListeningRoom(roomId: string, retry: number) {
   const dispatch = useDispatch(),
     store = useStore<{ room: RoomState }>()
@@ -17,6 +20,15 @@ export function useListeningRoom(roomId: string, retry: number) {
     [displayStatus, setDisplayStatus] = useState('empty'),
     [serverNow, setServerNow] = useState(0)
   const transport = useRef<RoomConnection | null>(null)
+  const audioPlaying = useRef(false),
+    unlockReported = useRef(false)
+  const tracker = useMemo(
+    () =>
+      new PlaybackStartTracker((event) =>
+        reportEvent(roomId, { name: 'playback_started', props: event }),
+      ),
+    [roomId],
+  )
   const remoteTracks = useRoomTracksQuery(roomId, {
     skip:
       appMode === 'demo' ||
@@ -100,28 +112,42 @@ export function useListeningRoom(roomId: string, retry: number) {
   useEffect(() => {
     if (snapshot?.room.id === roomId) reloadTracks()
   }, [snapshot?.room.id, snapshot?.playback.trackId, roomId, reloadTracks])
-  useEffect(
-    () =>
-      audioEngine.listen(
-        {
-          state: (value) => dispatch(audioActions.state(value)),
-          position: (value) => dispatch(audioActions.position(value)),
-          ready: (value, bufferedMs) => {
-            const p = store.getState().room.snapshot?.playback
-            if (p?.trackId && p.mediaVersion)
-              transport.current?.readiness({
-                trackId: p.trackId,
-                mediaVersion: p.mediaVersion,
-                state: value,
-                bufferedAheadMs: bufferedMs,
-                autoplayAllowed: value !== 'autoplayBlocked',
-              })
-          },
+  useEffect(() => {
+    unlockReported.current = false
+    audioPlaying.current = false
+    tracker.reset()
+    return audioEngine.listen(
+      {
+        state: (value) => {
+          audioPlaying.current = value === 'playing'
+          if ((value === 'ready' || value === 'playing') && !unlockReported.current) {
+            unlockReported.current = true
+            reportEvent(roomId, {
+              name: 'audio_unlocked',
+              props: { engine: audioEngine.kind, uaFamily: uaFamily() },
+            })
+          }
+          dispatch(audioActions.state(value))
         },
-        () => transport.current?.now() ?? Date.now(),
-      ),
-    [dispatch, roomId, store],
-  )
+        position: (value) => {
+          tracker.progress(value, audioPlaying.current, transport.current?.now() ?? Date.now())
+          dispatch(audioActions.position(value))
+        },
+        ready: (value, bufferedMs) => {
+          const p = store.getState().room.snapshot?.playback
+          if (p?.trackId && p.mediaVersion)
+            transport.current?.readiness({
+              trackId: p.trackId,
+              mediaVersion: p.mediaVersion,
+              state: value,
+              bufferedAheadMs: bufferedMs,
+              autoplayAllowed: value !== 'autoplayBlocked',
+            })
+        },
+      },
+      () => transport.current?.now() ?? Date.now(),
+    )
+  }, [dispatch, roomId, store, tracker])
   useEffect(() => {
     const timer = window.setInterval(() => {
       const measurement = audioEngine.measurement()
@@ -143,8 +169,9 @@ export function useListeningRoom(roomId: string, retry: number) {
       audioEngine.pauseForConnection()
       return
     }
+    tracker.observe(snapshot.playback, transport.current?.now() ?? Date.now())
     void audioEngine.update(snapshot.playback, selected, () => gateway.audioUrl(roomId, selected!))
-  }, [snapshot, selected, roomId])
+  }, [snapshot, selected, roomId, tracker])
   useEffect(() => {
     if (!snapshot || !snapshot.playback.trackId) return
     const nextId = snapshot.playlist?.nextTrackId

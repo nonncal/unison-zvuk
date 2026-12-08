@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     upload_per_minute: int = Field(default=20, ge=1)
     song_search_per_minute: int = Field(default=20, ge=1)
     song_import_enabled: bool = True
+    events_per_minute: int = Field(default=30, ge=1)
+    analytics_retention_days: int = Field(default=180, ge=1)
+    app_build: str | None = Field(default=None, max_length=64)
     room_max_files: int = Field(default=10, ge=1)
     room_max_source_bytes: int = Field(default=200 * 1024 * 1024, ge=1)
     room_max_pending_uploads: int = Field(default=2, ge=1)

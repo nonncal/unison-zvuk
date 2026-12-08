@@ -1,4 +1,4 @@
-import type { Bootstrap, SignIn, SignUp, AccountPassword, AuthState, AuthResult, AccountHistory, LibraryList, AddLibraryTrack, DJRequest, DJResult, CreateRoom, CreateRoomResult, PreviewInvite, PreviewResult, JoinRoom, JoinRoomResult, CloseRoom, Snapshot, InviteResult, ReserveUpload, ReserveUploadResult, CompleteUpload, CompleteUploadResult, Track, Lyrics, SendChat, ChatMessage, ChatHistory, SetRating, RatingSummary, RatingList, TrackList, PlaybackURL, HTTPError, RoomSettings, EditorPermission, PlayerAction, AdmissionStatus, EntryResult, WaitingList, AdmissionDecision, MyRooms, MemberAction, ImportTrack, ImportTrackResult, SongSearchResult, Battle, StartBattle, BattleTurnScore, BattleVote, BattleStage } from './http-v1'
+import type { Bootstrap, SignIn, SignUp, AccountPassword, AuthState, AuthResult, AccountHistory, LibraryList, AddLibraryTrack, DJRequest, DJResult, CreateRoom, CreateRoomResult, PreviewInvite, PreviewResult, JoinRoom, JoinRoomResult, CloseRoom, Snapshot, InviteResult, ReserveUpload, ReserveUploadResult, CompleteUpload, CompleteUploadResult, Track, Lyrics, SendChat, ChatMessage, ChatHistory, SetRating, RatingSummary, RatingList, TrackList, PlaybackURL, HTTPError, RoomSettings, EditorPermission, PlayerAction, AdmissionStatus, EntryResult, WaitingList, AdmissionDecision, MyRooms, MemberAction, ImportTrack, ImportTrackResult, SongSearchResult, Battle, StartBattle, BattleTurnScore, BattleVote, BattleStage, InviteCopiedEvent, AudioUnlockedEvent, PlaybackStartedEvent, ReconnectResultEvent } from './http-v1'
 
 export interface HTTPModels {
   Bootstrap: Bootstrap
@@ -53,4 +53,8 @@ export interface HTTPModels {
   BattleTurnScore: BattleTurnScore
   BattleVote: BattleVote
   BattleStage: BattleStage
+  InviteCopiedEvent: InviteCopiedEvent
+  AudioUnlockedEvent: AudioUnlockedEvent
+  PlaybackStartedEvent: PlaybackStartedEvent
+  ReconnectResultEvent: ReconnectResultEvent
 }

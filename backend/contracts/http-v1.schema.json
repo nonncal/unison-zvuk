@@ -2440,6 +2440,188 @@
       ],
       "title": "BattleStage",
       "type": "object"
+    },
+    "InviteCopiedProps": {
+      "additionalProperties": false,
+      "properties": {
+        "channel": {
+          "enum": [
+            "copy",
+            "share",
+            "qr"
+          ],
+          "title": "Channel",
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel"
+      ],
+      "title": "InviteCopiedProps",
+      "type": "object"
+    },
+    "InviteCopiedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "invite_copied",
+          "title": "Name",
+          "type": "string"
+        },
+        "props": {
+          "$ref": "#/$defs/InviteCopiedProps"
+        }
+      },
+      "required": [
+        "name",
+        "props"
+      ],
+      "title": "InviteCopiedEvent",
+      "type": "object"
+    },
+    "AudioUnlockedProps": {
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "enum": [
+            "decoded",
+            "native"
+          ],
+          "title": "Engine",
+          "type": "string"
+        },
+        "uaFamily": {
+          "enum": [
+            "telegram",
+            "vk",
+            "whatsapp",
+            "instagram",
+            "chrome",
+            "safari",
+            "firefox",
+            "edge",
+            "opera",
+            "yandex",
+            "samsung",
+            "other"
+          ],
+          "title": "Uafamily",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engine",
+        "uaFamily"
+      ],
+      "title": "AudioUnlockedProps",
+      "type": "object"
+    },
+    "AudioUnlockedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "audio_unlocked",
+          "title": "Name",
+          "type": "string"
+        },
+        "props": {
+          "$ref": "#/$defs/AudioUnlockedProps"
+        }
+      },
+      "required": [
+        "name",
+        "props"
+      ],
+      "title": "AudioUnlockedEvent",
+      "type": "object"
+    },
+    "PlaybackStartedProps": {
+      "additionalProperties": false,
+      "properties": {
+        "trackId": {
+          "format": "uuid",
+          "title": "Trackid",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "msSinceCommand": {
+          "maximum": 600000,
+          "minimum": 0,
+          "title": "Mssincecommand",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "trackId",
+        "revision",
+        "msSinceCommand"
+      ],
+      "title": "PlaybackStartedProps",
+      "type": "object"
+    },
+    "PlaybackStartedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "playback_started",
+          "title": "Name",
+          "type": "string"
+        },
+        "props": {
+          "$ref": "#/$defs/PlaybackStartedProps"
+        }
+      },
+      "required": [
+        "name",
+        "props"
+      ],
+      "title": "PlaybackStartedEvent",
+      "type": "object"
+    },
+    "ReconnectResultProps": {
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "durationMs": {
+          "maximum": 3600000,
+          "minimum": 0,
+          "title": "Durationms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ok",
+        "durationMs"
+      ],
+      "title": "ReconnectResultProps",
+      "type": "object"
+    },
+    "ReconnectResultEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "reconnect_result",
+          "title": "Name",
+          "type": "string"
+        },
+        "props": {
+          "$ref": "#/$defs/ReconnectResultProps"
+        }
+      },
+      "required": [
+        "name",
+        "props"
+      ],
+      "title": "ReconnectResultEvent",
+      "type": "object"
     }
   },
   "anyOf": [
@@ -2598,6 +2780,18 @@
     },
     {
       "$ref": "#/$defs/BattleStage"
+    },
+    {
+      "$ref": "#/$defs/InviteCopiedEvent"
+    },
+    {
+      "$ref": "#/$defs/AudioUnlockedEvent"
+    },
+    {
+      "$ref": "#/$defs/PlaybackStartedEvent"
+    },
+    {
+      "$ref": "#/$defs/ReconnectResultEvent"
     }
   ]
 }

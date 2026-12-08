@@ -358,3 +358,38 @@ class Admission(Base):
     status: Mapped[str] = mapped_column(String(16), default="pending")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class AnalyticsEvent(Base):
+    """Product analytics event. No FK to rooms: events outlive room cleanup (180 days)."""
+
+    __tablename__ = "analytics_events"
+    __table_args__ = (
+        Index("ix_analytics_events_name_created_at", "name", "created_at"),
+        Index("ix_analytics_events_room_id", "room_id"),
+        Index(
+            "ix_analytics_events_user_id",
+            "user_id",
+            postgresql_where=text("user_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_analytics_events_dedupe_key",
+            "dedupe_key",
+            unique=True,
+            postgresql_where=text("dedupe_key IS NOT NULL"),
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+    name: Mapped[str] = mapped_column(String(32))
+    room_id: Mapped[UUID]
+    participant_id: Mapped[UUID | None]
+    user_id: Mapped[UUID | None]
+    props: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, default=dict, server_default=text("'{}'::jsonb")
+    )
+    is_test: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    build: Mapped[str | None] = mapped_column(String(64))
+    dedupe_key: Mapped[str | None] = mapped_column(String(200))

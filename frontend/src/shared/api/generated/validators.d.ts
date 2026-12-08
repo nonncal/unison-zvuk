@@ -53,3 +53,7 @@ export const httpStartBattle: ValidateFunction<unknown>
 export const httpBattleTurnScore: ValidateFunction<unknown>
 export const httpBattleVote: ValidateFunction<unknown>
 export const httpBattleStage: ValidateFunction<unknown>
+export const httpInviteCopiedEvent: ValidateFunction<unknown>
+export const httpAudioUnlockedEvent: ValidateFunction<unknown>
+export const httpPlaybackStartedEvent: ValidateFunction<unknown>
+export const httpReconnectResultEvent: ValidateFunction<unknown>

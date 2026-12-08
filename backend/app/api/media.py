@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Header, Query, Request, Response
 
-from app.api.rooms import Database, actor_session, limit_request, services
+from app.api.rooms import Database, actor_session, analytics, limit_request, services
 from app.contracts import models as wire
 from app.domain.errors import DomainError
 from app.domain.media import Media
@@ -151,7 +151,9 @@ async def cancel(request: Request, db: Database, room_id: UUID, upload_id: UUID)
     actor = await service.rooms.member(db, room, session.id)
     editor(room, actor)
     service.rooms.active(room)
-    await service.cancel(db, await service.upload(db, room, actor, upload_id))
+    upload = await service.upload(db, room, actor, upload_id)
+    await service.cancel(db, upload)
+    await analytics(request).upload_result(upload, "UPLOAD_CANCELLED")  # source looked up
     return Response(status_code=204)
 
 
@@ -228,4 +230,13 @@ async def add_library_track(
     actor = await service.rooms.member(db, room, session.id)
     editor(room, actor)
     service.rooms.active(room)
-    return await service.add_from_library(db, room, session.user_id, payload.track_id)
+    track = await service.add_from_library(db, room, session.user_id, payload.track_id)
+    await analytics(request).record(
+        "upload_result",
+        room_id,
+        participant_id=actor.id,
+        props={"ok": True, "code": None, "source": "library", "duration_ms": 0},
+        title=room.title,
+        dedupe_key=f"upload_result:{track.id}",
+    )
+    return track

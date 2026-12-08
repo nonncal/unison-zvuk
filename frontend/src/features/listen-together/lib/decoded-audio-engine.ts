@@ -20,6 +20,7 @@ interface Voice {
 
 /** Decode before readiness; the audio clock schedules every audible transition. */
 export class DecodedAudioEngine {
+  readonly kind = 'decoded' as const
   private context: AudioContext | null = null
   private output: GainNode | null = null
   private buffer: AudioBuffer | null = null

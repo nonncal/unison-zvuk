@@ -2398,6 +2398,303 @@
         ]
       }
     },
+    "/api/v1/rooms/{room_id}/events": {
+      "post": {
+        "summary": "Client Event",
+        "operationId": "client_event_api_v1_rooms__room_id__events_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "http://localhost:5173"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/InviteCopiedEvent"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AudioUnlockedEvent"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PlaybackStartedEvent"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReconnectResultEvent"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "name",
+                  "mapping": {
+                    "invite_copied": "#/components/schemas/InviteCopiedEvent",
+                    "audio_unlocked": "#/components/schemas/AudioUnlockedEvent",
+                    "playback_started": "#/components/schemas/PlaybackStartedEvent",
+                    "reconnect_result": "#/components/schemas/ReconnectResultEvent"
+                  }
+                },
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            },
+            "description": "Bad Request",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            },
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            },
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            },
+            "description": "Not Found",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            },
+            "description": "Conflict",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            },
+            "description": "Gone",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            },
+            "description": "Content Too Large",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            },
+            "description": "Unsupported Media Type",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            },
+            "description": "Unprocessable Content",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            },
+            "description": "Too Many Requests",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            },
+            "description": "Internal Server Error",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            },
+            "description": "Service Unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFToken": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/me": {
       "get": {
         "tags": [
@@ -15950,6 +16247,62 @@
         ],
         "title": "AdmissionStatus"
       },
+      "AudioUnlockedEvent": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "const": "audio_unlocked",
+            "title": "Name"
+          },
+          "props": {
+            "$ref": "#/components/schemas/AudioUnlockedProps"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "props"
+        ],
+        "title": "AudioUnlockedEvent"
+      },
+      "AudioUnlockedProps": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "enum": [
+              "decoded",
+              "native"
+            ],
+            "title": "Engine"
+          },
+          "uaFamily": {
+            "type": "string",
+            "enum": [
+              "telegram",
+              "vk",
+              "whatsapp",
+              "instagram",
+              "chrome",
+              "safari",
+              "firefox",
+              "edge",
+              "opera",
+              "yandex",
+              "samsung",
+              "other"
+            ],
+            "title": "Uafamily"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "engine",
+          "uaFamily"
+        ],
+        "title": "AudioUnlockedProps"
+      },
       "AuthResult": {
         "properties": {
           "user": {
@@ -16783,6 +17136,44 @@
         ],
         "title": "ImportTrackResult"
       },
+      "InviteCopiedEvent": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "const": "invite_copied",
+            "title": "Name"
+          },
+          "props": {
+            "$ref": "#/components/schemas/InviteCopiedProps"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "props"
+        ],
+        "title": "InviteCopiedEvent"
+      },
+      "InviteCopiedProps": {
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "copy",
+              "share",
+              "qr"
+            ],
+            "title": "Channel"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "channel"
+        ],
+        "title": "InviteCopiedProps"
+      },
       "InviteResult": {
         "properties": {
           "inviteUrl": {
@@ -17310,6 +17701,54 @@
         ],
         "title": "Playback"
       },
+      "PlaybackStartedEvent": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "const": "playback_started",
+            "title": "Name"
+          },
+          "props": {
+            "$ref": "#/components/schemas/PlaybackStartedProps"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "props"
+        ],
+        "title": "PlaybackStartedEvent"
+      },
+      "PlaybackStartedProps": {
+        "properties": {
+          "trackId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trackid"
+          },
+          "revision": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "msSinceCommand": {
+            "type": "integer",
+            "maximum": 600000.0,
+            "minimum": 0.0,
+            "title": "Mssincecommand"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "trackId",
+          "revision",
+          "msSinceCommand"
+        ],
+        "title": "PlaybackStartedProps"
+      },
       "PlaybackURL": {
         "properties": {
           "url": {
@@ -17665,6 +18104,46 @@
           "autoplayAllowed"
         ],
         "title": "Readiness"
+      },
+      "ReconnectResultEvent": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "const": "reconnect_result",
+            "title": "Name"
+          },
+          "props": {
+            "$ref": "#/components/schemas/ReconnectResultProps"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "props"
+        ],
+        "title": "ReconnectResultEvent"
+      },
+      "ReconnectResultProps": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "durationMs": {
+            "type": "integer",
+            "maximum": 3600000.0,
+            "minimum": 0.0,
+            "title": "Durationms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ok",
+          "durationMs"
+        ],
+        "title": "ReconnectResultProps"
       },
       "ReserveUpload": {
         "properties": {

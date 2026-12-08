@@ -25,6 +25,7 @@ from app.domain.errors import DomainError
 from app.domain.media import Media
 from app.domain.rooms import Rooms
 from app.resources import Resources
+from app.services.analytics import Analytics
 from app.services.covers import normalize_cover, square_cover
 from app.services.lyrics import dump, parse_lyrics
 from app.services.music_library import download_cover, lookup
@@ -90,6 +91,7 @@ async def fail(upload_id: UUID, code: str) -> None:
                 track.error_code = code
                 await db.flush()
                 await media.emit_track(db, track)
+        await Analytics(resources.sessions, settings).upload_result(upload, code, source="import")
     finally:
         await resources.close()
 

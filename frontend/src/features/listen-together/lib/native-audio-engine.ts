@@ -11,6 +11,7 @@ export interface AudioObserver {
   ) => void
 }
 export class NativeAudioEngine {
+  readonly kind = 'native' as const
   private audio = new Audio('/audio/unlock.wav')
   private allowed = false
   private playback: Playback | null = null

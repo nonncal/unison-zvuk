@@ -6,7 +6,14 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Request, Response
 from sqlalchemy import func, or_, select
 
-from app.api.rooms import Database, actor_session, limit_request, services
+from app.api.rooms import (
+    Database,
+    actor_session,
+    join_failed,
+    join_succeeded,
+    limit_request,
+    services,
+)
 from app.contracts import models as wire
 from app.db import models as dbm
 from app.domain.errors import DomainError
@@ -189,6 +196,19 @@ async def entry(
     request: Request, db: Database, room_id: UUID, payload: wire.JoinRoom
 ) -> wire.EntryResult:
     session = await actor_session(request, db, mutation=True)
+    try:
+        result = await enter(request, db, session, room_id, payload)
+    except DomainError as error:
+        await join_failed(request, room_id, error)
+        raise
+    if result.membership is not None:
+        await join_succeeded(request, db, session, room_id, result.membership)
+    return result
+
+
+async def enter(
+    request: Request, db: Database, session: dbm.Session, room_id: UUID, payload: wire.JoinRoom
+) -> wire.EntryResult:
     await limit_request(request, "join", session)
     _, _, rooms, _ = services(request)
     preview = await rooms.preview(db, payload.invite_token)

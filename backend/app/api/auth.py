@@ -205,6 +205,9 @@ async def delete_account(
     )
     if not valid:
         raise DomainError("INVALID_CREDENTIALS", "Неверный email или пароль", 401)
+    await db.execute(
+        update(dbm.AnalyticsEvent).where(dbm.AnalyticsEvent.user_id == user.id).values(user_id=None)
+    )
     session_ids = (
         await db.scalars(
             update(dbm.Session)

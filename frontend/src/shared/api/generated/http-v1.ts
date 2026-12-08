@@ -52,7 +52,11 @@ export type HTTPMessage =
   | StartBattle
   | BattleTurnScore
   | BattleVote
-  | BattleStage;
+  | BattleStage
+  | InviteCopiedEvent
+  | AudioUnlockedEvent
+  | PlaybackStartedEvent
+  | ReconnectResultEvent;
 export type Csrftoken = string;
 export type Protocolversion = 1;
 export type Email = string;
@@ -538,6 +542,30 @@ export type Turnindex = number;
 export type Score1 = number;
 export type Singerid1 = string;
 export type Stage = "voting" | "finished";
+export type Name = "invite_copied";
+export type Channel = "copy" | "share" | "qr";
+export type Name1 = "audio_unlocked";
+export type Engine = "decoded" | "native";
+export type Uafamily =
+  | "telegram"
+  | "vk"
+  | "whatsapp"
+  | "instagram"
+  | "chrome"
+  | "safari"
+  | "firefox"
+  | "edge"
+  | "opera"
+  | "yandex"
+  | "samsung"
+  | "other";
+export type Name2 = "playback_started";
+export type Trackid13 = string;
+export type Revision = number;
+export type Mssincecommand = number;
+export type Name3 = "reconnect_result";
+export type Ok = boolean;
+export type Durationms4 = number;
 
 export interface Bootstrap {
   csrfToken: Csrftoken;
@@ -926,4 +954,36 @@ export interface BattleVote {
 }
 export interface BattleStage {
   stage: Stage;
+}
+export interface InviteCopiedEvent {
+  name: Name;
+  props: InviteCopiedProps;
+}
+export interface InviteCopiedProps {
+  channel: Channel;
+}
+export interface AudioUnlockedEvent {
+  name: Name1;
+  props: AudioUnlockedProps;
+}
+export interface AudioUnlockedProps {
+  engine: Engine;
+  uaFamily: Uafamily;
+}
+export interface PlaybackStartedEvent {
+  name: Name2;
+  props: PlaybackStartedProps;
+}
+export interface PlaybackStartedProps {
+  trackId: Trackid13;
+  revision: Revision;
+  msSinceCommand: Mssincecommand;
+}
+export interface ReconnectResultEvent {
+  name: Name3;
+  props: ReconnectResultProps;
+}
+export interface ReconnectResultProps {
+  ok: Ok;
+  durationMs: Durationms4;
 }

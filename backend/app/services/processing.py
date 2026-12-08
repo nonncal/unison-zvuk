@@ -8,6 +8,7 @@ from app.db import models as dbm
 from app.domain.media import Media
 from app.domain.rooms import Rooms
 from app.resources import Resources
+from app.services.analytics import Analytics
 from app.services.security import Security
 from app.services.storage import Storage
 
@@ -19,6 +20,12 @@ class Processing:
     def __init__(self, resources: Resources, settings: Settings) -> None:
         self.resources = resources
         self.media = Media(Rooms(settings, Security(settings)), Storage(resources))
+        self.analytics = Analytics(resources.sessions, settings)
+
+    async def report(
+        self, upload: dbm.Upload, code: str | None = None, now: datetime | None = None
+    ) -> None:
+        await self.analytics.upload_result(upload, code, now)
 
     async def fail(self, upload_id: UUID, attempt_id: UUID, code: str) -> None:
         async with self.resources.sessions.begin() as db:
@@ -38,6 +45,7 @@ class Processing:
             track.error_code = code
             await db.flush()
             await self.media.emit_track(db, track)
+        await self.report(upload, code)
         self.resources.metrics.worker_result("failed")
 
     async def claim(self, upload_id: UUID, job_id: UUID) -> tuple[dbm.Upload, UUID] | None:
@@ -88,6 +96,7 @@ class Processing:
                 )
             ).all()
         for upload_id in ids:
+            failure: tuple[dbm.Upload, str] | None = None
             async with self.resources.sessions.begin() as db:
                 upload = await db.get(dbm.Upload, upload_id)
                 if upload is None:
@@ -129,6 +138,7 @@ class Processing:
                         if room.status == "active" and room.expires_at > now
                         else "ROOM_CLOSED"
                     )
+                    failure = (upload, track.error_code)
                     await db.flush()
                     await self.media.emit_track(db, track)
                 else:
@@ -140,3 +150,5 @@ class Processing:
                             payload={"uploadId": str(upload.id), "jobId": str(upload.job_id)},
                         )
                     )
+            if failure is not None:
+                await self.report(failure[0], failure[1], now)

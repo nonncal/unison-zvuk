@@ -150,58 +150,65 @@ async def process_with_resources(
                 track.error_code = "ROOM_CLOSED"
                 await db.flush()
                 await service.emit_track(db, track)
-                return
-            source_id = uuid5(NAMESPACE_URL, f"unison:source:{upload_id}")
-            media_id = uuid5(NAMESPACE_URL, f"unison:playback:{upload_id}:{media_digest}")
-            source_asset = await db.get(dbm.Asset, source_id)
-            if source_asset is None:
-                db.add(
-                    dbm.Asset(
-                        id=source_id,
-                        object_key=key,
-                        checksum=source_digest,
-                        content_type=content_type,
-                        size_bytes=len(source),
-                        media_version=source_digest,
+                closed_upload = current
+            else:
+                closed_upload = None
+                source_id = uuid5(NAMESPACE_URL, f"unison:source:{upload_id}")
+                media_id = uuid5(NAMESPACE_URL, f"unison:playback:{upload_id}:{media_digest}")
+                source_asset = await db.get(dbm.Asset, source_id)
+                if source_asset is None:
+                    db.add(
+                        dbm.Asset(
+                            id=source_id,
+                            object_key=key,
+                            checksum=source_digest,
+                            content_type=content_type,
+                            size_bytes=len(source),
+                            media_version=source_digest,
+                        )
                     )
-                )
-            media_asset = await db.get(dbm.Asset, media_id)
-            if media_asset is None:
-                db.add(
-                    dbm.Asset(
-                        id=media_id,
-                        object_key=output_key,
-                        checksum=media_digest,
-                        content_type="audio/mpeg",
-                        size_bytes=len(normalized),
-                        media_version=media_digest,
+                media_asset = await db.get(dbm.Asset, media_id)
+                if media_asset is None:
+                    db.add(
+                        dbm.Asset(
+                            id=media_id,
+                            object_key=output_key,
+                            checksum=media_digest,
+                            content_type="audio/mpeg",
+                            size_bytes=len(normalized),
+                            media_version=media_digest,
+                        )
                     )
-                )
-            await db.flush()
-            track.source_asset_id = source_id
-            track.playback_asset_id = media_id
-            track.duration_ms = result.duration_ms
-            title = result.title or track.title
-            if embedded_cover is not None and track.cover_data is None:
-                track.cover_data = embedded_cover
-                track.cover_version += 1
-            if title != track.title and track.cover_data is None:
-                track.cover_version += 1
-            if result.lyrics and not track.lyrics:
-                try:
-                    track.lyrics = dump(parse_lyrics(result.lyrics, "embedded"))
-                    track.lyrics_version += 1
-                except DomainError:
-                    pass  # Lyrics are optional and never fail a valid upload.
-            track.title = title
-            track.artist = result.artist or track.artist
-            track.status = "ready"
-            track.error_code = None
-            current.status = "ready"
-            current.processing_started_at = None
-            current.processing_attempt_id = None
-            await db.flush()
-            await service.emit_track(db, track)
+                await db.flush()
+                track.source_asset_id = source_id
+                track.playback_asset_id = media_id
+                track.duration_ms = result.duration_ms
+                title = result.title or track.title
+                if embedded_cover is not None and track.cover_data is None:
+                    track.cover_data = embedded_cover
+                    track.cover_version += 1
+                if title != track.title and track.cover_data is None:
+                    track.cover_version += 1
+                if result.lyrics and not track.lyrics:
+                    try:
+                        track.lyrics = dump(parse_lyrics(result.lyrics, "embedded"))
+                        track.lyrics_version += 1
+                    except DomainError:
+                        pass  # Lyrics are optional and never fail a valid upload.
+                track.title = title
+                track.artist = result.artist or track.artist
+                track.status = "ready"
+                track.error_code = None
+                current.status = "ready"
+                current.processing_started_at = None
+                current.processing_attempt_id = None
+                await db.flush()
+                await service.emit_track(db, track)
+        if closed_upload is not None:
+            # Reported after the commit: the room lock is released and nothing is rolled back.
+            await processing.report(closed_upload, "ROOM_CLOSED")
+            return
+        await processing.report(current)
         resources.metrics.worker_result("ready")
     except (
         BotoCoreError,

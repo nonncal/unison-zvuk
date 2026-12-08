@@ -34,6 +34,7 @@ from app.contracts.models import Health, HTTPError
 from app.db.models import Upload
 from app.domain.errors import DomainError
 from app.resources import Resources, health_result
+from app.services.analytics import Analytics
 from app.services.groq import Groq
 from app.services.logging import configure_logging
 from app.services.runtime import Runtime
@@ -100,6 +101,7 @@ def create_app(
                 await app.state.runtime.start()
             yield
         finally:
+            await Analytics.drain()
             if client is not None:
                 await client.aclose()
             if start_runtime:
