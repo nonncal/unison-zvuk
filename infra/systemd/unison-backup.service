@@ -1,0 +1,14 @@
+[Unit]
+Description=Unison backup (PostgreSQL + audio)
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+# Edit the paths below to match the server (checkout in /srv/unison, keys in /srv/unison-runtime).
+# `%%` is a literal percent sign in systemd units. Each run creates a new dated set and
+# backup.py keeps the 7 newest sets in /srv/unison-backups.
+WorkingDirectory=/srv/unison
+ExecStart=/bin/sh -c 'exec /usr/bin/python3 /srv/unison/infra/backup.py --env-file /srv/unison-runtime/compose.env --project unison --production --keep 7 backup /srv/unison-backups/$(date +%%Y-%%m-%%d-%%H%%M)'
+TimeoutStartSec=2h
+Nice=10

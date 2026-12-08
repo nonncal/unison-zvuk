@@ -37,3 +37,11 @@ services:
   # Grafana remains available only on loopback, via an SSH tunnel.
   grafana:
     ports: !override ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
+  # Alertmanager likewise: loopback only, via an SSH tunnel.
+  alertmanager:
+    ports: !override ["127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"]
+
+  node-exporter:
+    volumes:
+      # Linux host: follow mounts added after start (Docker Desktop cannot do this).
+      - /:/host:ro,rslave

@@ -4,7 +4,10 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import subprocess
+import tempfile
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -28,11 +31,78 @@ def digest(path: Path) -> str:
     return checksum.hexdigest()
 
 
+def read_env_value(env_file: Path, key: str) -> str | None:
+    for line in env_file.read_text().splitlines():
+        name, _, value = line.partition("=")
+        if name == key:
+            return value.strip().strip("'\"")
+    return None
+
+
+def write_metric(metrics_dir: Path, seconds: float) -> None:
+    """Publish the node-exporter textfile metric atomically (readers never see a partial file)."""
+    now = time.time()
+    body = (
+        "# HELP unison_backup_last_success_timestamp_seconds "
+        "Unix time of the last successful backup.\n"
+        "# TYPE unison_backup_last_success_timestamp_seconds gauge\n"
+        f"unison_backup_last_success_timestamp_seconds {now:.0f}\n"
+        "# HELP unison_backup_last_duration_seconds Duration of the last successful backup.\n"
+        "# TYPE unison_backup_last_duration_seconds gauge\n"
+        f"unison_backup_last_duration_seconds {seconds:.1f}\n"
+    )
+    metrics_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", dir=metrics_dir, suffix=".tmp", delete=False) as file:
+        file.write(body)
+    os.chmod(file.name, 0o644)
+    os.replace(file.name, metrics_dir / "unison_backup.prom")
+
+
+def prune(directory: Path, keep: int) -> list[Path]:
+    """Delete the oldest backup sets next to `directory`, keeping the newest `keep`.
+
+    Only direct, non-symlink children of the same parent that hold a format-1 manifest.json
+    are considered, and the set just written is never removed.
+    """
+    parent = directory.parent
+    if parent == parent.parent or parent == Path.home():
+        return []
+    sets = []
+    for child in parent.iterdir():
+        if child.is_symlink() or not child.is_dir() or child.parent != parent:
+            continue
+        try:
+            manifest = json.loads((child / "manifest.json").read_text())
+            if manifest.get("format") == 1:
+                sets.append((manifest["created_at"], child))
+        except (OSError, ValueError, KeyError):
+            continue
+    sets.sort()
+    removed = [child for _, child in sets[: max(len(sets) - keep, 0)] if child != directory]
+    for child in removed:
+        shutil.rmtree(child)
+    return removed
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--env-file", type=Path, required=True)
     parser.add_argument("--project", required=True)
     parser.add_argument("--production", action="store_true")
+    parser.add_argument(
+        "--extra-file", type=Path, action="append", default=[], help="additional compose file"
+    )
+    parser.add_argument(
+        "--keep",
+        type=int,
+        default=7,
+        help="after a backup keep this many newest sets in the parent directory (0 keeps all)",
+    )
+    parser.add_argument(
+        "--metrics-dir",
+        type=Path,
+        help="node-exporter textfile directory (default: METRICS_TEXTFILE_DIR from --env-file)",
+    )
     parser.add_argument("action", choices=["backup", "restore"])
     parser.add_argument("directory", type=Path)
     args = parser.parse_args()
@@ -53,6 +123,10 @@ def main() -> None:
     ]
     if args.production:
         command += ["-f", str(ROOT / "compose.production.yaml")]
+    for extra in args.extra_file:
+        command += ["-f", str(extra.resolve())]
+    if args.keep < 0:
+        parser.error("--keep must not be negative")
 
     def run(*arguments: str, **kwargs: object) -> subprocess.CompletedProcess:
         return subprocess.run([*command, *arguments], cwd=ROOT, check=True, **kwargs)
@@ -65,6 +139,7 @@ def main() -> None:
             parser.error("Backup requires a running PostgreSQL and storage")
         directory.mkdir(mode=0o700, parents=True, exist_ok=False)
         os.umask(0o077)
+        started = time.monotonic()
         paused = [service for service in WRITERS if service in running]
         try:
             if paused:
@@ -93,6 +168,14 @@ def main() -> None:
             if paused:
                 run("start", *paused)
         print(f"Backup completed: {directory}. Store the original runtime credentials separately.")
+        metrics = args.metrics_dir or read_env_value(args.env_file, "METRICS_TEXTFILE_DIR")
+        if metrics:
+            write_metric(Path(metrics), time.monotonic() - started)
+        else:
+            print("No METRICS_TEXTFILE_DIR or --metrics-dir: backup metric not written")
+        if args.keep:
+            for old in prune(directory, args.keep):
+                print(f"Removed old backup set: {old}")
     else:
         if any(service in running for service in WRITERS):
             parser.error(

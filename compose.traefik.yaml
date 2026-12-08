@@ -1,6 +1,11 @@
 # Use AFTER compose.yaml and compose.app.yaml on a server where Traefik already owns 80/443
 # and terminates TLS. Instead of compose.production.yaml. Requires APP_HOST in compose.env.
 services:
+  node-exporter:
+    volumes:
+      # Linux host: follow mounts added after start (Docker Desktop cannot do this).
+      - /:/host:ro,rslave
+
   postgres:
     ports: !reset []
   redis:

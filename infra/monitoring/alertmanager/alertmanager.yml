@@ -1,0 +1,6 @@
+# Default: alerts are received but not delivered (blackhole). configure.py writes a
+# Telegram variant into the runtime directory; see infra/README.md.
+route:
+  receiver: blackhole
+receivers:
+  - name: blackhole

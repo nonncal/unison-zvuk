@@ -1,0 +1,19 @@
+# Used only by restore-drill.sh, after compose.yaml and compose.app.yaml: publishes no host
+# ports, so a drill never collides with the running stack. Volumes are project-scoped.
+services:
+  postgres:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  storage:
+    ports: !reset []
+  api:
+    ports: !reset []
+  frontend:
+    ports: !reset []
+  prometheus:
+    ports: !reset []
+  grafana:
+    ports: !reset []
+  alertmanager:
+    ports: !reset []

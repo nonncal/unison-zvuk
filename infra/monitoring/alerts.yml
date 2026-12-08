@@ -36,3 +36,34 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "Дрейф стабильного воспроизведения превышает 300 мс"
+  - name: host
+    rules:
+      - alert: HostDown
+        expr: up{job="node"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Метрики сервера недоступны (node-exporter не отвечает)"
+      - alert: HostDiskUsageHigh
+        expr: 100 * (1 - node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"}) > 85
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Диск сервера заполнен более чем на 85%"
+      - alert: HostMemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Доступной памяти сервера меньше 10%"
+      - alert: BackupStale
+        expr: time() - unison_backup_last_success_timestamp_seconds > 26 * 3600
+        labels: {severity: critical}
+        annotations:
+          summary: "Последняя резервная копия старше 26 часов"
+      - alert: BackupMetricMissing
+        expr: absent(unison_backup_last_success_timestamp_seconds)
+        for: 26h
+        labels: {severity: warning}
+        annotations:
+          summary: "Нет метрики резервного копирования: копии не делаются или не настроено расписание"
